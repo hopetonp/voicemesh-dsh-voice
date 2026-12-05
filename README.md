@@ -12,18 +12,18 @@ In DeepSeek Harness, enable **Experimental plugins → Custom plugin markets**. 
 https://raw.githubusercontent.com/hopetonp/voicemesh-dsh-voice/main/market/index.json
 ```
 
-Open the VoiceMesh card to install beta.12.
+Open the VoiceMesh card to install beta.13.
 
 ### In the app (Web or Desktop)
 
-Open **Plugins → Add plugin** in DeepSeek Harness, enter `@voicemesh/dsh-voice@0.1.0-beta.12`, and install it. Restart DeepSeek Harness, then enable **Voice Conversation by Hopeton** in **Plugins** and open its settings editor.
+Open **Plugins → Add plugin** in DeepSeek Harness, enter `@voicemesh/dsh-voice@0.1.0-beta.13`, and install it. Restart DeepSeek Harness, then enable **Voice Conversation by Hopeton** in **Plugins** and open its settings editor.
 
 ### Optional terminal setup for Web
 
 If you manage the Web profile from a terminal, install the same package with:
 
 ```sh
-dsh plugin --profile web add @voicemesh/dsh-voice@0.1.0-beta.12
+dsh plugin --profile web add @voicemesh/dsh-voice@0.1.0-beta.13
 ```
 
 Restart the Web profile after installing or updating the plugin.
@@ -34,10 +34,10 @@ In DeepSeek Harness, open **Plugins → Add plugin** and paste either the reposi
 
 ```text
 https://github.com/hopetonp/voicemesh-dsh-voice
-https://github.com/hopetonp/voicemesh-dsh-voice/releases/download/v0.1.0-beta.12/voicemesh-dsh-voice-0.1.0-beta.12.tgz
+https://github.com/hopetonp/voicemesh-dsh-voice/releases/download/v0.1.0-beta.13/voicemesh-dsh-voice-0.1.0-beta.13.tgz
 ```
 
-The GitHub and npm installation commands above target beta.12.
+The GitHub and npm installation commands above target beta.13.
 
 Install it, restart Harness, then enable **Voice Conversation by Hopeton** in **Plugins**.
 
@@ -51,6 +51,8 @@ Install only one voice integration that contributes a microphone control to the 
 
 The editor has **General**, **Voice provider**, and **Conversation** areas. Choose realtime speech or a pipeline, then select its providers and models. Save provider API keys through the editor's connection settings. If a key is missing when you start voice chat, **Go to setup** opens the VoiceMesh setup form.
 
+For DeepSeek pipeline synthesis, choose DeepSeek, save its API key in the provider field, then select Stella or Tide.
+
 Realtime model choices come from VoiceMesh Composer's provider catalog for the saved key.
 
 In **Conversation**, enable **Plain-language summaries** to have coding results explained in everyday language. The preference applies to pipeline and live voice and is off by default.
@@ -61,10 +63,10 @@ In **Conversation**, enable **Plain-language summaries** to have coding results 
 | --- | --- |
 | Realtime speech | GPT Live, OpenAI Realtime, Gemini Live, and xAI Grok. The selected provider handles the live speech conversation. |
 | Pipeline speech recognition | Local Vosk or Parakeet; Deepgram, Grok, OpenAI, Gemini, or Fish Audio. |
-| Pipeline speech synthesis | Local Kokoro; Deepgram, Grok, OpenAI, Gemini, or Fish Audio. |
+| Pipeline speech synthesis | Local Kokoro; Deepgram, DeepSeek TTS (Stella or Tide), Grok, OpenAI, Gemini, or Fish Audio. |
 | Pipeline conversational model | A model already configured in Harness, or an OpenAI-compatible endpoint. Endpoint presets include DeepSeek, OpenAI, Grok, Gemini, Groq, Mistral, and OpenRouter; a manual endpoint is also available. |
 
-The model and voice lists depend on the selected provider and its current configuration. DeepSeek is a conversational-model option in pipeline mode, not a realtime speech provider.
+The model and voice lists depend on the selected provider and its current configuration. DeepSeek is available as a pipeline conversational model and as a TTS provider; its Stella and Tide voice catalog is documented in the [DeepSeek TTS guide](https://api-docs.deepseek.com/guides/tts/). It is not a realtime speech provider.
 
 VoiceMesh does not download or choose local pipeline speech models automatically. If you select a local speech engine, download its model pack through the setup flow and select it there. A local speech-recognition or synthesis engine does not make the selected conversational model local.
 
@@ -74,7 +76,7 @@ To remove the plugin in Web or Desktop, open **Plugins**, uninstall it, and rest
 
 ## Build from GitHub source
 
-The source build also needs VoiceMesh Composer and a compatible DeepSeek Harness checkout. Use Node.js 22.19 or newer and pnpm 11.7.0. These revisions reproduce the beta.12 package:
+The source build also needs VoiceMesh Composer and a compatible DeepSeek Harness checkout. Use Node.js 22.19 or newer and pnpm 11.7.0. These commits are the beta.13 package inputs:
 
 ```sh
 git clone https://github.com/hopetonp/voicemesh-dsh-voice.git
@@ -82,7 +84,7 @@ git clone https://github.com/hopetonp/voicemesh-composer.git
 git clone https://github.com/deepseek-ai/deepseek-harness.git
 
 cd voicemesh-composer
-git checkout b630ecc8e2b5a40d84a08992c3e3b7b8ecb34554
+git checkout 1de259938055274a48240038c420bce04387a19e
 npm ci
 npm run build
 
@@ -92,7 +94,7 @@ pnpm install
 pnpm run build
 
 cd ../voicemesh-dsh-voice
-git checkout v0.1.0-beta.12
+git checkout v0.1.0-beta.13
 npm run check
 VOICEMESH_COMPOSER_DIR=../voicemesh-composer npm run package -- ../deepseek-harness --public
 ```

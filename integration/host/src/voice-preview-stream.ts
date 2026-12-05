@@ -33,7 +33,7 @@ export function mountVoicePreviewStream(ctx: Context, maxBytes: number, timeoutM
       browser.once('message', (data) => {
         void (async () => {
           const raw = Buffer.isBuffer(data) ? data : Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data)
-          const input = z.object({ provider: z.enum(['openai-live', 'openai', 'gemini', 'xai', 'deepgram', 'fish', 'kokoro']), mode: z.enum(['sts', 'tts']), model: z.string(), voice: z.string().min(1) }).strict().parse(JSON.parse(raw.toString()))
+          const input = z.object({ provider: z.enum(['openai-live', 'openai', 'gemini', 'xai', 'deepgram', 'fish', 'deepseek', 'kokoro']), mode: z.enum(['sts', 'tts']), model: z.string(), voice: z.string().min(1) }).strict().parse(JSON.parse(raw.toString()))
           const request = input.provider === 'kokoro' ? input : await credentialedVoiceRequest(ctx, input, deepgramRef)
           controller.signal.throwIfAborted()
           await previewVoice(request, controller.signal, maxBytes, timeoutMs, connect, (sample) => {

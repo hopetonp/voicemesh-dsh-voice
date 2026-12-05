@@ -45,6 +45,7 @@ import { discoverVoices } from './voice-catalog.ts'
 import { createPipelineTools } from './pipeline-tools.ts'
 import { savePipelineExchange } from './pipeline-transcript.ts'
 import { previewVoice } from './voice-preview.ts'
+import { DEEPSEEK_TTS_SAMPLE_RATE, synthesizeDeepseekTts } from './deepseek-tts.ts'
 
 /** Plug-in name. */
 export const name = 'voice-host'
@@ -528,6 +529,7 @@ export function apply(ctx: Context, config: Config): void {
     if (engine === 'vosk' || engine === 'kokoro') return null
     if (engine === 'openai' || engine === 'gemini') return readVoiceCredential(ctx, `${engine}-sts`)
     if (engine === 'fish') return readVoiceCredential(ctx, 'fish')
+    if (engine === 'deepseek') return readVoiceCredential(ctx, 'deepseek-tts')
     if (engineNeedsXai(engine)) return readVoiceCredential(ctx, 'xai')
     return readVoiceCredential(ctx, 'deepgram', undefined, config.deepgramKey)
   }
@@ -867,7 +869,7 @@ export function apply(ctx: Context, config: Config): void {
       const key = await keyFor(req, ttsEngine)
       if (key === null && ttsEngine !== 'kokoro') {
         res.statusCode = 400
-        res.end(JSON.stringify({ ok: false, error: `no ${ttsEngine === 'gemini' ? 'Gemini' : ttsEngine === 'openai' ? 'OpenAI' : ttsEngine === 'fish' ? 'Fish Audio' : engineNeedsXai(ttsEngine) ? 'xAI' : 'Deepgram'} key available` }))
+        res.end(JSON.stringify({ ok: false, error: `no ${ttsEngine === 'deepseek' ? 'DeepSeek TTS' : ttsEngine === 'gemini' ? 'Gemini' : ttsEngine === 'openai' ? 'OpenAI' : ttsEngine === 'fish' ? 'Fish Audio' : engineNeedsXai(ttsEngine) ? 'xAI' : 'Deepgram'} key available` }))
         return
       }
       // Diagnostic log: which model/engine the browser asked for.
@@ -878,6 +880,15 @@ export function apply(ctx: Context, config: Config): void {
         // parity — the browser hears the first syllables while the rest streams).
         res.statusCode = 200
         res.setHeader('Content-Type', 'audio/l16')
+        if (ttsEngine === 'deepseek') {
+          const controller = new AbortController()
+          res.on?.('close', () => controller.abort())
+          const pcm = await synthesizeDeepseekTts(text, voice ?? 'stella', key ?? '', controller.signal, config.maxBodyBytes)
+          res.setHeader('X-Voice-Sample-Rate', String(DEEPSEEK_TTS_SAMPLE_RATE))
+          res.write?.(pcm)
+          res.end()
+          return
+        }
         let total = 0
         const http: HttpPost = async (url, { headers, body }) => {
           const r = await fetch(url, { method: 'POST', headers, body })

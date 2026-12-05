@@ -1,6 +1,6 @@
 /** Wire results for provider-owned voice discovery and isolated sample playback. */
 export interface VoiceSelection {
-  readonly provider: 'xai' | 'deepgram' | 'openai' | 'openai-live' | 'gemini' | 'kokoro' | 'fish'
+  readonly provider: 'xai' | 'deepgram' | 'openai' | 'openai-live' | 'gemini' | 'kokoro' | 'fish' | 'deepseek'
   readonly mode: 'sts' | 'tts'
   readonly model: string
   /** Fish catalog language; empty selects all, absent uses the app locale. */

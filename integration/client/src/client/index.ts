@@ -147,6 +147,7 @@ export function apply(ctx: ClientContext): void {
   const voice = createVoiceRuntimeStore()
   const credentialActions = {
     deepgram: config.actions.setDeepgramCredential,
+    'deepseek-tts': config.actions.setDeepseekTtsCredential,
     xai: config.actions.setXaiCredential,
     fish: config.actions.setFishCredential,
     'xai-sts': config.actions.setStsCredential,

@@ -9,6 +9,7 @@ import { geminiStsProvider } from '@voicemesh/composer/server'
 import { xaiStsProvider } from '@voicemesh/composer/server'
 import { resolveOpenaiStsAccess } from './sts-openai-access.ts'
 import { voiceRequest, readVoiceBody } from './voice-catalog.ts'
+import { DEEPSEEK_TTS_SAMPLE_RATE, synthesizeDeepseekTts } from './deepseek-tts.ts'
 
 /** Spoken preview phrases shared by cloud and local synthesis. */
 export const phrases = [
@@ -64,6 +65,10 @@ export async function previewVoice(
     else chunks.push(aligned)
   }
   if (request.mode === 'tts') {
+    if (request.provider === 'deepseek') {
+      sampleRate = DEEPSEEK_TTS_SAMPLE_RATE
+      append(await synthesizeDeepseekTts(phrase, request.voice, request.key, signal, maxBytes))
+    } else {
     const synth = request.provider === 'kokoro' ? local?.synthesizer(request.voice, append) : buildSynthesizer(request.provider === 'xai' ? 'grok' : request.provider, connect, () => request.key,
       async (url, options) => {
         const response = await fetch(url, { ...options, method: 'POST', signal, redirect: 'error' })
@@ -75,6 +80,7 @@ export async function previewVoice(
     signal.addEventListener('abort', abort, { once: true })
     try { signal.throwIfAborted(); await synth.speak(phrase); signal.throwIfAborted() }
     finally { signal.removeEventListener('abort', abort); synth.dispose() }
+    }
   } else {
     if (request.provider === 'deepgram' || request.provider === 'fish') throw new Error('Unsupported STS provider')
     const provider = request.provider === 'openai' ? openaiStsProvider : request.provider === 'gemini' ? geminiStsProvider : xaiStsProvider

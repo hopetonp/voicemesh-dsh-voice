@@ -118,6 +118,7 @@ export function VoiceSettings({
   const [keyInput, setKeyInput] = useState('')
   const [customKey, setCustomKey] = useState('')
   const [xaiCredentialInput, setXaiCredentialInput] = useState('')
+  const [deepseekKey, setDeepseekKey] = useState('')
   const selectedSts = resolveStsSettings(config)
   const [fishKey, setFishKey] = useState('')
   const [openaiKey, setOpenaiKey] = useState('')
@@ -133,13 +134,14 @@ export function VoiceSettings({
   }, [openSpeech])
   const activeMode = config.voiceMode === 'sts' ? 'sts' : 'tts'
   const ttsVoice = pipelineVoice(config)
-  const ttsProvider = config.ttsEngine === 'gemini' ? 'gemini' : config.ttsEngine === 'openai' ? 'openai' : config.ttsEngine === 'fish' ? 'fish' : config.ttsEngine === 'kokoro' ? 'kokoro' : config.ttsEngine === 'grok' ? 'xai' : 'deepgram'
+  const ttsProvider = config.ttsEngine === 'deepseek' ? 'deepseek' : config.ttsEngine === 'gemini' ? 'gemini' : config.ttsEngine === 'openai' ? 'openai' : config.ttsEngine === 'fish' ? 'fish' : config.ttsEngine === 'kokoro' ? 'kokoro' : config.ttsEngine === 'grok' ? 'xai' : 'deepgram'
   const setTtsVoice = (value: string): void => {
     if (config.ttsEngine === 'gemini') actions.setGeminiTtsVoice(value)
     else if (config.ttsEngine === 'openai') actions.setOpenaiTtsVoice(value)
     else if (config.ttsEngine === 'fish') actions.setFishVoice(value)
     else if (config.ttsEngine === 'kokoro') actions.setLocalTtsVoice(value)
     else if (config.ttsEngine === 'grok') actions.setGrokVoice(value)
+    else if (config.ttsEngine === 'deepseek') actions.setDeepseekTtsVoice(value)
     else actions.setDeepgramVoiceModel(value)
   }
   useEffect(() => {
@@ -161,7 +163,7 @@ export function VoiceSettings({
   const [localVoiceLabel, setLocalVoiceLabel] = useState('')
   useEffect(() => {
     setLocalVoiceLabel('')
-    if ((config.ttsEngine !== 'kokoro' && config.ttsEngine !== 'fish') || !ttsVoice) return
+    if ((config.ttsEngine !== 'kokoro' && config.ttsEngine !== 'fish' && config.ttsEngine !== 'deepseek') || !ttsVoice) return
     const abort = new AbortController()
     void listVoices({ provider: ttsProvider, mode: 'tts', model: '' }, abort.signal).then((catalog) => {
       if (!abort.signal.aborted) setLocalVoiceLabel(catalog.voices.find(voice => voice.id === ttsVoice)?.name ?? '')
@@ -333,6 +335,7 @@ export function VoiceSettings({
   useEffect(() => {
     setXaiCredentialInput('')
   }, [config.xaiCredential])
+  useEffect(() => { setDeepseekKey('') }, [config.deepseekTtsCredential])
 
   const [credentialBusy, setCredentialBusy] = useState(false)
   const [credentialError, setCredentialError] = useState(false)
@@ -345,6 +348,7 @@ export function VoiceSettings({
   }
   const applyKey = (): Promise<void> => saveKey('deepgram', keyInput, () => { setKeyInput('') })
   const applyXaiKey = (): Promise<void> => saveKey('xai', xaiCredentialInput, () => { setXaiCredentialInput('') })
+  const applyDeepseekKey = (): Promise<void> => saveKey('deepseek-tts', deepseekKey, () => { setDeepseekKey('') })
 
   const sttRevision = useRef(0)
   useEffect(() => {
@@ -490,7 +494,9 @@ export function VoiceSettings({
         ? Boolean(config.openaiStsCredential && config.openaiTtsModel) && openaiKey.trim() === '' && ttsVoice !== ''
         : config.ttsEngine === 'gemini'
           ? Boolean(config.geminiStsCredential && config.geminiTtsModel) && geminiKey.trim() === '' && ttsVoice !== ''
-          : ttsUsesGrok
+          : config.ttsEngine === 'deepseek'
+            ? Boolean(config.deepseekTtsCredential) && deepseekKey.trim() === '' && ttsVoice !== ''
+            : ttsUsesGrok
             ? Boolean(config.xaiCredential) && xaiCredentialInput.trim() === '' && ttsVoice !== ''
             : Boolean(config.deepgramCredential) && keyInput.trim() === '' && ttsVoice !== ''
 
@@ -519,6 +525,9 @@ export function VoiceSettings({
   const fishCredentialField = <CredentialField t={t} id="voice-fish-key" label={t('settings.fishCredential')}
     configured={Boolean(config.fishCredential)} value={fishKey} onChange={setFishKey} disabled={credentialBusy || busy}
     onApply={() => saveKey('fish', fishKey, () => setFishKey(''))} />
+  const deepseekCredentialField = <CredentialField t={t} id="voice-deepseek-tts-key" label={t('settings.deepseekTtsCredential')}
+    configured={Boolean(config.deepseekTtsCredential)} value={deepseekKey} onChange={setDeepseekKey} disabled={credentialBusy || busy}
+    onApply={applyDeepseekKey} />
 
   return (
     <div className={`${css.page} ${shell.shell}`}>
@@ -692,7 +701,7 @@ export function VoiceSettings({
 
           <VoiceCard t={t} title={t('settings.synthesisTitle')}
             desc={[TTS_ENGINES.find(engine => engine.id === config.ttsEngine)?.label,
-              voiceDisplayName((config.ttsEngine === 'kokoro' || config.ttsEngine === 'fish') ? localVoiceLabel || ttsVoice : ttsVoice)].filter(Boolean).join(' · ')}>
+              voiceDisplayName((config.ttsEngine === 'kokoro' || config.ttsEngine === 'fish' || config.ttsEngine === 'deepseek') ? localVoiceLabel || ttsVoice : ttsVoice)].filter(Boolean).join(' · ')}>
             <SelectField
               id="voice-tts-engine"
               label={t('settings.synthesis')}
@@ -705,13 +714,14 @@ export function VoiceSettings({
             {xaiHome === 'tts' ? xaiCredentialField : null}
             {(config.ttsEngine === 'openai' || config.ttsEngine === 'gemini') && <>{config.sttEngine !== config.ttsEngine && pipelineCredentialField(config.ttsEngine)}{pipelineModels(config.ttsEngine, 'tts')}</>}
             {config.ttsEngine === 'fish' && config.sttEngine !== 'fish' && fishCredentialField}
+            {config.ttsEngine === 'deepseek' && deepseekCredentialField}
             {dgHome === 'stt' && ttsUsesDeepgram && (
               <span className={css.hint}>{t('settings.deepgramShared')}</span>
             )}
             {xaiHome === 'stt' && ttsUsesGrok && (
               <span className={css.hint}>{t('settings.xaiShared')}</span>
             )}
-            {(ttsUsesDeepgram || ttsUsesGrok || config.ttsEngine === 'gemini' || config.ttsEngine === 'openai' || config.ttsEngine === 'fish' || config.ttsEngine === 'kokoro') && <>
+            {(ttsUsesDeepgram || ttsUsesGrok || config.ttsEngine === 'gemini' || config.ttsEngine === 'openai' || config.ttsEngine === 'fish' || config.ttsEngine === 'kokoro' || config.ttsEngine === 'deepseek') && <>
               <div className={css.field}>
                 <label className={css.label} htmlFor="voice-tts-voice">{t('picker.tts')}</label>
                 <div className={css.modelRow}>

@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 /** Authenticated voice discovery and preview selection. */
 export const voiceRequest = z.object({
-  provider: z.enum(['deepgram', 'xai', 'openai', 'openai-live', 'gemini', 'fish']), mode: z.enum(['sts', 'tts']),
+  provider: z.enum(['deepgram', 'xai', 'openai', 'openai-live', 'gemini', 'fish', 'deepseek']), mode: z.enum(['sts', 'tts']),
   key: z.string().max(4096), model: z.string().max(128), voice: z.string().trim().max(128).optional(),
   language: z.string().max(35).regex(/^(?:[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*)?$/).optional(),
 })
@@ -102,6 +102,11 @@ export function parseDocumentVoices(provider: 'openai' | 'openai-live' | 'gemini
  */
 export async function discoverVoices(input: unknown, signal: AbortSignal, maxBytes: number): Promise<VoiceCatalog> {
   const request = voiceRequest.parse(input)
+  if (request.provider === 'deepseek') {
+    if (request.mode !== 'tts') throw new Error('DeepSeek supports TTS only')
+    return { voices: [metadata('stella', 'Stella'), metadata('tide', 'Tide')], source: 'documentation',
+      sourceUrl: 'https://api-docs.deepseek.com/guides/tts/', fetchedAt: new Date().toISOString() }
+  }
   if (request.provider === 'fish') {
     if (request.mode !== 'tts' || !request.key.trim()) throw new Error('Fish voices require TTS mode and a key')
     const voices = new Map<string, CatalogVoice>()

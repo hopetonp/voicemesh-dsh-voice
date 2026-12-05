@@ -14,6 +14,7 @@ export function missingVoiceCredentials(config: VoiceConfig): readonly VoiceCred
     if ((engine === 'deepgram-flux' || engine === 'deepgram') && config.deepgramCredential === '') missing.add('deepgram')
     if (engine === 'grok' && config.xaiCredential === '') missing.add('xai')
     if (engine === 'fish' && config.fishCredential === '') missing.add('fish')
+    if (engine === 'deepseek' && config.deepseekTtsCredential === '') missing.add('deepseek-tts')
     if (engine === 'openai' && config.openaiStsCredential === '') missing.add('openai-sts')
     if (engine === 'gemini' && config.geminiStsCredential === '') missing.add('gemini-sts')
   }

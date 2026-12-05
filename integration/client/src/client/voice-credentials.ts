@@ -1,7 +1,7 @@
 /** Write-only credential setup and secret-free browser transports. */
 
 /** Credential purposes remain independent even when two providers accept the same key. */
-export type VoiceCredentialSlot = 'fish' | 'deepgram' | 'xai' | 'xai-sts' | 'gemini-sts' | 'openai-sts' | 'conversational'
+export type VoiceCredentialSlot = 'fish' | 'deepgram' | 'deepseek-tts' | 'xai' | 'xai-sts' | 'gemini-sts' | 'openai-sts' | 'conversational'
 
 /** Browser-only legacy key awaiting a one-time authenticated upload. */
 export interface LegacyVoiceCredential { slot: VoiceCredentialSlot; value: string; baseUrl?: string }

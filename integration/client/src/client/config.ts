@@ -73,6 +73,10 @@ export interface VoiceConfig {
   stsConnectTimeoutMs: number
   /** Host Deepgram credential status; empty means unconfigured. */
   deepgramCredential: '' | 'deepgram'
+  /** Host DeepSeek TTS credential status; empty means unconfigured. */
+  deepseekTtsCredential: '' | 'deepseek-tts'
+  /** DeepSeek TTS voice identifier. */
+  deepseekTtsVoice: string
   /** Host xAI pipeline credential status. */
   fishCredential: '' | 'fish'
   fishVoice: string
@@ -184,6 +188,8 @@ export type VoiceConfigActions = {
   setEndConversationEnabled(draft: VoiceConfig, on: boolean): void
   setVoiceMode(draft: VoiceConfig, mode: 'pipeline' | 'sts'): void
   setDeepgramCredential(draft: VoiceConfig, configured: boolean): void
+  setDeepseekTtsCredential(draft: VoiceConfig, configured: boolean): void
+  setDeepseekTtsVoice(draft: VoiceConfig, voice: string): void
   setFishCredential(draft: VoiceConfig, configured: boolean): void
   setFishVoice(draft: VoiceConfig, voice: string): void
   setOpenaiSttModel(draft: VoiceConfig, model: string): void
@@ -238,12 +244,13 @@ export type BakedVoiceConfigActions = BakedActions<VoiceConfig, VoiceConfigActio
 
 /** Actions whose values mirror a host-owned credential status. */
 export type VoiceCredentialStatusActions = Pick<BakedVoiceConfigActions,
-  'setDeepgramCredential' | 'setFishCredential' | 'setXaiCredential' | 'setStsCredential'
+  'setDeepgramCredential' | 'setDeepseekTtsCredential' | 'setFishCredential' | 'setXaiCredential' | 'setStsCredential'
   | 'setGeminiStsCredential' | 'setOpenaiStsCredential' | 'setConversationalCredential'>
 
 /** Clear browser-cached status until the current host has reported each credential. */
 export function clearVoiceCredentialStatuses(actions: VoiceCredentialStatusActions): void {
   actions.setDeepgramCredential(false)
+  actions.setDeepseekTtsCredential(false)
   actions.setFishCredential(false)
   actions.setXaiCredential(false)
   actions.setStsCredential(false)
@@ -278,6 +285,8 @@ export const DEFAULT_VOICE_CONFIG: VoiceConfig = {
   stsCloseTimeoutMs: 5000,
   stsConnectTimeoutMs: 15000,
   deepgramCredential: '',
+  deepseekTtsCredential: '',
+  deepseekTtsVoice: 'stella',
   fishCredential: '',
   fishVoice: '',
   openaiSttModel: '',
@@ -356,6 +365,7 @@ export const TTS_ENGINES: readonly { id: string; label: string }[] = [
   { id: 'openai', label: 'OpenAI' },
   { id: 'gemini', label: 'Gemini' },
   { id: 'fish', label: 'Fish Audio' },
+  { id: 'deepseek', label: 'DeepSeek' },
 ]
 
 /**
@@ -378,6 +388,8 @@ export function createVoiceConfigHandle(): VoiceConfigHandle {
       setEndConversationEnabled: (d, on: boolean) => { d.endConversationEnabled = on },
       setVoiceMode: (d, mode: 'pipeline' | 'sts') => { d.voiceMode = mode },
       setDeepgramCredential: (d, configured) => { d.deepgramCredential = configured ? 'deepgram' : '' },
+      setDeepseekTtsCredential: (d, configured) => { d.deepseekTtsCredential = configured ? 'deepseek-tts' : '' },
+      setDeepseekTtsVoice: (d, voice: string) => { d.deepseekTtsVoice = voice },
       setFishCredential: (d, configured) => { d.fishCredential = configured ? 'fish' : '' },
       setFishVoice: (d, voice: string) => { d.fishVoice = voice },
       setOpenaiSttModel: (d, model: string) => { d.openaiSttModel = model },
@@ -471,6 +483,7 @@ export function normalizeVoiceConfig(partial: Partial<VoiceConfig> = {}): VoiceC
     out.wakeModelDefaultLocale = legacyEnglishDefault && partial.wakeModelId === DEFAULT_ENGLISH_WAKE_MODEL ? 'en' : ''
   }
   if (out.deepgramCredential !== 'deepgram') out.deepgramCredential = ''
+  if (out.deepseekTtsCredential !== 'deepseek-tts') out.deepseekTtsCredential = ''
   if (out.fishCredential !== 'fish') out.fishCredential = ''
   if (out.xaiCredential !== 'xai') out.xaiCredential = ''
   if (out.stsCredential !== 'xai-sts') out.stsCredential = ''
@@ -531,6 +544,7 @@ export function pipelineVoice(config: VoiceConfig): string {
     case 'fish': return config.fishVoice
     case 'kokoro': return config.localTtsVoice
     case 'grok': return config.grokVoice
+    case 'deepseek': return config.deepseekTtsVoice
     default: return config.deepgramVoiceModel
   }
 }

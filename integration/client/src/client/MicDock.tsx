@@ -79,6 +79,7 @@ export function MicDock({ sessionId, onToggle, onStop, missingCredentials, onOpe
       case 'xai':
       case 'xai-sts': return t('settings.xaiCredential')
       case 'fish': return t('settings.fishCredential')
+      case 'deepseek-tts': return t('settings.deepseekTtsCredential')
       case 'gemini-sts': return t('settings.geminiCredential')
       case 'openai-sts': return t('settings.openaiCredential')
       case 'conversational': return t('conv.key')

@@ -4,7 +4,7 @@ import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 
-const slotSchema = z.enum(['fish', 'deepgram', 'xai', 'xai-sts', 'gemini-sts', 'openai-sts', 'conversational'])
+const slotSchema = z.enum(['fish', 'deepgram', 'xai', 'xai-sts', 'gemini-sts', 'openai-sts', 'deepseek-tts', 'conversational'])
 const requestSchema = z.object({ slot: slotSchema, baseUrl: z.string().optional() }).strict()
 const saveSchema = z.object({
   slot: slotSchema, baseUrl: z.string().optional(), value: z.string().trim().max(4096), migrate: z.boolean().optional(),
@@ -12,6 +12,7 @@ const saveSchema = z.object({
 const refs = {
   fish: 'FISH_API_KEY', deepgram: 'DEEPGRAM_API_KEY', xai: 'DSH_VOICE_XAI_KEY', 'xai-sts': 'DSH_VOICE_XAI_STS_KEY',
   'gemini-sts': 'DSH_VOICE_GEMINI_STS_KEY', 'openai-sts': 'DSH_VOICE_OPENAI_STS_KEY',
+  'deepseek-tts': 'DSH_VOICE_DEEPSEEK_TTS_KEY',
 }
 
 /** Normalize the endpoint to which a conversational credential may be sent.
@@ -92,10 +93,11 @@ export async function credentialedVoiceRequest(
   ctx: Context, input: unknown, deepgramRef = refs.deepgram,
 ): Promise<Record<string, unknown>> {
   const selected = z.object({
-    provider: z.enum(['fish', 'deepgram', 'xai', 'gemini', 'openai', 'openai-live']), mode: z.enum(['sts', 'tts']).optional(),
+    provider: z.enum(['fish', 'deepgram', 'xai', 'gemini', 'openai', 'openai-live', 'deepseek']), mode: z.enum(['sts', 'tts']).optional(),
   }).parse(input)
   if (typeof input !== 'object' || input === null || 'key' in input) throw new Error('Browser voice requests cannot supply keys')
-  const slot = selected.provider === 'openai-live' ? 'openai-sts' : selected.provider === 'fish' ? 'fish' : selected.provider === 'deepgram' ? 'deepgram' : selected.provider === 'xai' && selected.mode === 'tts' ? 'xai' : `${selected.provider}-sts` as const
+  if (selected.provider === 'deepseek' && selected.mode !== 'tts') throw new Error('DeepSeek supports TTS only')
+  const slot = selected.provider === 'deepseek' ? 'deepseek-tts' : selected.provider === 'openai-live' ? 'openai-sts' : selected.provider === 'fish' ? 'fish' : selected.provider === 'deepgram' ? 'deepgram' : selected.provider === 'xai' && selected.mode === 'tts' ? 'xai' : `${selected.provider}-sts` as const
   const key = await readVoiceCredential(ctx, slot, undefined, deepgramRef)
   return { ...input, key: key ?? '' }
 }
