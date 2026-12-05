@@ -17,10 +17,17 @@
         "keywords": ["voice", "voice conversation", "two-way voice", "speech to speech", "hands-free", "DeepSeek Harness", "Web", "Desktop"]
       },
       "dist-tags": {
-        "latest": "0.1.0-beta.12",
-        "beta": "0.1.0-beta.12"
+        "latest": "0.1.0-beta.13",
+        "beta": "0.1.0-beta.13"
       },
       "versions": [
+        {
+          "version": "0.1.0-beta.13",
+          "publishTimestamp": 1796490100,
+          "source": {
+            "type": "npm"
+          }
+        },
         {
           "version": "0.1.0-beta.12",
           "publishTimestamp": 1793688086,
