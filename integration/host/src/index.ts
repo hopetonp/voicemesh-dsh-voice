@@ -50,7 +50,7 @@ import { DEEPSEEK_TTS_SAMPLE_RATE, synthesizeDeepseekTts } from './deepseek-tts.
 /** Plug-in name. */
 export const name = 'voice-host'
 /** Host services required. */
-export const inject = ['webServer', 'credentials']
+export const inject = ['webServer', 'credentials', 'settings']
 
 /** Required configuration. */
 export interface Config {

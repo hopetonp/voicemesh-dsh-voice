@@ -349,6 +349,7 @@ export function VoiceSettings({
   const applyKey = (): Promise<void> => saveKey('deepgram', keyInput, () => { setKeyInput('') })
   const applyXaiKey = (): Promise<void> => saveKey('xai', xaiCredentialInput, () => { setXaiCredentialInput('') })
   const applyDeepseekKey = (): Promise<void> => saveKey('deepseek-tts', deepseekKey, () => { setDeepseekKey('') })
+  const clearDeepseekOverride = (): Promise<void> => saveKey('deepseek-tts', '', () => { setDeepseekKey('') })
 
   const sttRevision = useRef(0)
   useEffect(() => {
@@ -526,8 +527,8 @@ export function VoiceSettings({
     configured={Boolean(config.fishCredential)} value={fishKey} onChange={setFishKey} disabled={credentialBusy || busy}
     onApply={() => saveKey('fish', fishKey, () => setFishKey(''))} />
   const deepseekCredentialField = <CredentialField t={t} id="voice-deepseek-tts-key" label={t('settings.deepseekTtsCredential')}
-    configured={Boolean(config.deepseekTtsCredential)} value={deepseekKey} onChange={setDeepseekKey} disabled={credentialBusy || busy}
-    onApply={applyDeepseekKey} />
+    configured={config.deepseekTtsOverride} value={deepseekKey} onChange={setDeepseekKey} disabled={credentialBusy || busy}
+    onApply={applyDeepseekKey} onClear={clearDeepseekOverride} clearLabel={t('settings.deepseekTtsClearOverride')} />
 
   return (
     <div className={`${css.page} ${shell.shell}`}>
@@ -714,7 +715,11 @@ export function VoiceSettings({
             {xaiHome === 'tts' ? xaiCredentialField : null}
             {(config.ttsEngine === 'openai' || config.ttsEngine === 'gemini') && <>{config.sttEngine !== config.ttsEngine && pipelineCredentialField(config.ttsEngine)}{pipelineModels(config.ttsEngine, 'tts')}</>}
             {config.ttsEngine === 'fish' && config.sttEngine !== 'fish' && fishCredentialField}
-            {config.ttsEngine === 'deepseek' && deepseekCredentialField}
+            {config.ttsEngine === 'deepseek' && <>
+              {deepseekCredentialField}
+              <p className={css.hint}>{t(config.deepseekTtsOverride ? 'settings.deepseekTtsOverrideActive'
+                : config.deepseekTtsCredential ? 'settings.deepseekTtsHarnessKeyActive' : 'settings.deepseekTtsKeyMissing')}</p>
+            </>}
             {dgHome === 'stt' && ttsUsesDeepgram && (
               <span className={css.hint}>{t('settings.deepgramShared')}</span>
             )}

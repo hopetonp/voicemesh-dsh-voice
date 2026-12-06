@@ -12,18 +12,18 @@ In DeepSeek Harness, enable **Experimental plugins → Custom plugin markets**. 
 https://raw.githubusercontent.com/hopetonp/voicemesh-dsh-voice/main/market/index.json
 ```
 
-Open the VoiceMesh card to install beta.13.
+Open the VoiceMesh card to install beta.14.
 
 ### In the app (Web or Desktop)
 
-Open **Plugins → Add plugin** in DeepSeek Harness, enter `@voicemesh/dsh-voice@0.1.0-beta.13`, and install it. Restart DeepSeek Harness, then enable **Voice Conversation by Hopeton** in **Plugins** and open its settings editor.
+Open **Plugins → Add plugin** in DeepSeek Harness, enter `@voicemesh/dsh-voice@0.1.0-beta.14`, and install it. Restart DeepSeek Harness, then enable **Voice Conversation by Hopeton** in **Plugins** and open its settings editor.
 
 ### Optional terminal setup for Web
 
 If you manage the Web profile from a terminal, install the same package with:
 
 ```sh
-dsh plugin --profile web add @voicemesh/dsh-voice@0.1.0-beta.13
+dsh plugin --profile web add @voicemesh/dsh-voice@0.1.0-beta.14
 ```
 
 Restart the Web profile after installing or updating the plugin.
@@ -34,10 +34,10 @@ In DeepSeek Harness, open **Plugins → Add plugin** and paste either the reposi
 
 ```text
 https://github.com/hopetonp/voicemesh-dsh-voice
-https://github.com/hopetonp/voicemesh-dsh-voice/releases/download/v0.1.0-beta.13/voicemesh-dsh-voice-0.1.0-beta.13.tgz
+https://github.com/hopetonp/voicemesh-dsh-voice/releases/download/v0.1.0-beta.14/voicemesh-dsh-voice-0.1.0-beta.14.tgz
 ```
 
-The GitHub and npm installation commands above target beta.13.
+The GitHub and npm installation commands above target beta.14.
 
 Install it, restart Harness, then enable **Voice Conversation by Hopeton** in **Plugins**.
 
@@ -51,7 +51,7 @@ Install only one voice integration that contributes a microphone control to the 
 
 The editor has **General**, **Voice provider**, and **Conversation** areas. Choose realtime speech or a pipeline, then select its providers and models. Save provider API keys through the editor's connection settings. If a key is missing when you start voice chat, **Go to setup** opens the VoiceMesh setup form.
 
-For DeepSeek pipeline synthesis, choose DeepSeek, save its API key in the provider field, then select Stella or Tide.
+For DeepSeek pipeline synthesis, choose DeepSeek, then select Stella or Tide. It uses the Harness DeepSeek API-key reference from `llm-deepseek.apiKeyEnv` (default `DEEPSEEK_API_KEY`). Save the optional dedicated TTS key only to override that reference; removing the override returns to the Harness key. DeepSeek account sign-in alone does not provide an API key for TTS.
 
 Realtime model choices come from VoiceMesh Composer's provider catalog for the saved key.
 
@@ -76,7 +76,7 @@ To remove the plugin in Web or Desktop, open **Plugins**, uninstall it, and rest
 
 ## Build from GitHub source
 
-The source build also needs VoiceMesh Composer and a compatible DeepSeek Harness checkout. Use Node.js 22.19 or newer and pnpm 11.7.0. These commits are the beta.13 package inputs:
+The source build also needs VoiceMesh Composer and a compatible DeepSeek Harness checkout. Use Node.js 22.19 or newer and pnpm 11.7.0. These commits are the beta.14 package inputs:
 
 ```sh
 git clone https://github.com/hopetonp/voicemesh-dsh-voice.git
@@ -94,7 +94,7 @@ pnpm install
 pnpm run build
 
 cd ../voicemesh-dsh-voice
-git checkout v0.1.0-beta.13
+git checkout v0.1.0-beta.14
 npm run check
 VOICEMESH_COMPOSER_DIR=../voicemesh-composer npm run package -- ../deepseek-harness --public
 ```

@@ -75,6 +75,8 @@ export interface VoiceConfig {
   deepgramCredential: '' | 'deepgram'
   /** Host DeepSeek TTS credential status; empty means unconfigured. */
   deepseekTtsCredential: '' | 'deepseek-tts'
+  /** Whether a dedicated DeepSeek TTS key overrides the Harness API-key reference. */
+  deepseekTtsOverride: boolean
   /** DeepSeek TTS voice identifier. */
   deepseekTtsVoice: string
   /** Host xAI pipeline credential status. */
@@ -189,6 +191,7 @@ export type VoiceConfigActions = {
   setVoiceMode(draft: VoiceConfig, mode: 'pipeline' | 'sts'): void
   setDeepgramCredential(draft: VoiceConfig, configured: boolean): void
   setDeepseekTtsCredential(draft: VoiceConfig, configured: boolean): void
+  setDeepseekTtsOverride(draft: VoiceConfig, configured: boolean): void
   setDeepseekTtsVoice(draft: VoiceConfig, voice: string): void
   setFishCredential(draft: VoiceConfig, configured: boolean): void
   setFishVoice(draft: VoiceConfig, voice: string): void
@@ -244,13 +247,14 @@ export type BakedVoiceConfigActions = BakedActions<VoiceConfig, VoiceConfigActio
 
 /** Actions whose values mirror a host-owned credential status. */
 export type VoiceCredentialStatusActions = Pick<BakedVoiceConfigActions,
-  'setDeepgramCredential' | 'setDeepseekTtsCredential' | 'setFishCredential' | 'setXaiCredential' | 'setStsCredential'
+  'setDeepgramCredential' | 'setDeepseekTtsCredential' | 'setDeepseekTtsOverride' | 'setFishCredential' | 'setXaiCredential' | 'setStsCredential'
   | 'setGeminiStsCredential' | 'setOpenaiStsCredential' | 'setConversationalCredential'>
 
 /** Clear browser-cached status until the current host has reported each credential. */
 export function clearVoiceCredentialStatuses(actions: VoiceCredentialStatusActions): void {
   actions.setDeepgramCredential(false)
   actions.setDeepseekTtsCredential(false)
+  actions.setDeepseekTtsOverride(false)
   actions.setFishCredential(false)
   actions.setXaiCredential(false)
   actions.setStsCredential(false)
@@ -286,6 +290,7 @@ export const DEFAULT_VOICE_CONFIG: VoiceConfig = {
   stsConnectTimeoutMs: 15000,
   deepgramCredential: '',
   deepseekTtsCredential: '',
+  deepseekTtsOverride: false,
   deepseekTtsVoice: 'stella',
   fishCredential: '',
   fishVoice: '',
@@ -389,6 +394,7 @@ export function createVoiceConfigHandle(): VoiceConfigHandle {
       setVoiceMode: (d, mode: 'pipeline' | 'sts') => { d.voiceMode = mode },
       setDeepgramCredential: (d, configured) => { d.deepgramCredential = configured ? 'deepgram' : '' },
       setDeepseekTtsCredential: (d, configured) => { d.deepseekTtsCredential = configured ? 'deepseek-tts' : '' },
+      setDeepseekTtsOverride: (d, configured) => { d.deepseekTtsOverride = configured },
       setDeepseekTtsVoice: (d, voice: string) => { d.deepseekTtsVoice = voice },
       setFishCredential: (d, configured) => { d.fishCredential = configured ? 'fish' : '' },
       setFishVoice: (d, voice: string) => { d.fishVoice = voice },

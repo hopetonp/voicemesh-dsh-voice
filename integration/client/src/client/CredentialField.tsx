@@ -4,17 +4,19 @@ import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import css from './VoiceSettings.module.css'
 
 /**
- * Show credential status and apply a nonempty replacement key.
+ * Show credential status and apply a replacement key or clear a saved override.
  * @param props - Field labels, saved status, pending key, and save action.
  * @returns A labeled password field with status and apply button.
  */
-export function CredentialField({ t, id, label, configured, value, onChange, onApply, disabled, placeholder, applyLabel }: PropsLocale<'voice'> & {
+export function CredentialField({ t, id, label, configured, value, onChange, onApply, onClear, clearLabel, disabled, placeholder, applyLabel }: PropsLocale<'voice'> & {
   id: string
   label: string
   configured: boolean
   value: string
   onChange: (value: string) => void
   onApply: () => void | Promise<void>
+  onClear?: () => void | Promise<void>
+  clearLabel?: string
   disabled?: boolean
   placeholder?: string
   applyLabel?: string
@@ -28,6 +30,7 @@ export function CredentialField({ t, id, label, configured, value, onChange, onA
       value={value} placeholder={placeholder} onChange={event => onChange(event.target.value)} />
     <div className={css.btnRow}>
       <Button variant="primary" size="sm" disabled={disabled || !value.trim()} onClick={onApply}>{applyLabel ?? t('key.apply')}</Button>
+      {configured && onClear && <Button variant="outline" size="sm" disabled={disabled} onClick={onClear}>{clearLabel ?? t('key.clear')}</Button>}
     </div>
   </div>
 }

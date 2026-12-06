@@ -56,6 +56,7 @@ async function stageWrapperSource(source, target, harnessModules, manifestFile) 
   // These source imports are present in the standalone wrapper but not in the
   // selected Harness voice-host's direct dependency links.
   await symlink(await realpath(join(harness, 'packages/credentials/credentials')), join(target, 'node_modules/@deepseek-ai/dsh-credentials'));
+  await symlink(await realpath(join(harness, 'packages/settings/settings')), join(target, 'node_modules/@deepseek-ai/dsh-settings'));
   await symlink(await realpath(join(harness, 'vendor/schemastery')), join(target, 'node_modules/@deepseek-ai/schemastery'));
   await rm(join(target, 'node_modules/@voicemesh/composer'), { force: true });
   await symlink(composer, join(target, 'node_modules/@voicemesh/composer'));

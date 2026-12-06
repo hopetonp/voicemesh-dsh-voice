@@ -168,6 +168,10 @@ export function apply(ctx: ClientContext): void {
       ...(value === undefined ? {} : { value, migrate }),
     })
     if (!result.ok || typeof result.value !== 'object' || result.value === null || !('configured' in result.value) || typeof result.value.configured !== 'boolean') throw new Error('Voice credential setup failed')
+    if (slot === 'deepseek-tts') {
+      if (!('overrideConfigured' in result.value) || typeof result.value.overrideConfigured !== 'boolean') throw new Error('Voice credential setup failed')
+      config.actions.setDeepseekTtsOverride(result.value.overrideConfigured)
+    }
     if (slot !== 'conversational' || baseUrl === config.getSnapshot().conversationalBaseUrl) credentialActions[slot](result.value.configured)
     if (endpoint === 'save' && !migrate) {
       for (const entry of [...legacyCredentials]) {

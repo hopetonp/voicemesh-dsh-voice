@@ -3,6 +3,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
+import type {} from '@deepseek-ai/dsh-settings'
+import { deepseekApiKeyRefFromConfig, deepseekTtsCredentialStatus, resolveDeepseekTtsKey } from './deepseek-tts-credentials.ts'
 
 const slotSchema = z.enum(['fish', 'deepgram', 'xai', 'xai-sts', 'gemini-sts', 'openai-sts', 'deepseek-tts', 'conversational'])
 const requestSchema = z.object({ slot: slotSchema, baseUrl: z.string().optional() }).strict()
@@ -13,6 +15,17 @@ const refs = {
   fish: 'FISH_API_KEY', deepgram: 'DEEPGRAM_API_KEY', xai: 'DSH_VOICE_XAI_KEY', 'xai-sts': 'DSH_VOICE_XAI_STS_KEY',
   'gemini-sts': 'DSH_VOICE_GEMINI_STS_KEY', 'openai-sts': 'DSH_VOICE_OPENAI_STS_KEY',
   'deepseek-tts': 'DSH_VOICE_DEEPSEEK_TTS_KEY',
+}
+function deepseekApiKeyRef(ctx: Context): ReturnType<typeof credentialRef> {
+  const setting = ctx.settings.describe().find(value => value.ns === 'llm-deepseek')?.value
+  return credentialRef(deepseekApiKeyRefFromConfig(setting))
+}
+
+async function deepseekCredentialStatus(ctx: Context): Promise<{ configured: boolean; overrideConfigured: boolean }> {
+  const override = await ctx.credentials.describe(voiceCredentialRef('deepseek-tts'))
+  if (override.configured) return deepseekTtsCredentialStatus(true, false)
+  const harness = await ctx.credentials.describe(deepseekApiKeyRef(ctx))
+  return deepseekTtsCredentialStatus(override.configured, harness.configured)
 }
 
 /** Normalize the endpoint to which a conversational credential may be sent.
@@ -50,6 +63,11 @@ export function voiceCredentialRef(
 export async function readVoiceCredential(
   ctx: Context, slot: z.infer<typeof slotSchema>, baseUrl?: string, deepgramRef = refs.deepgram,
 ): Promise<string | null> {
+  if (slot === 'deepseek-tts') {
+    const overrideRef = voiceCredentialRef(slot)
+    return resolveDeepseekTtsKey(async ref => (await ctx.credentials.resolve(credentialRef(ref)))?.value,
+      overrideRef, () => deepseekApiKeyRef(ctx))
+  }
   return (await ctx.credentials.resolve(voiceCredentialRef(slot, baseUrl, deepgramRef)))?.value ?? null
 }
 
@@ -62,9 +80,10 @@ export async function readVoiceCredential(
  */
 export async function voiceCredentialOperation(
   ctx: Context, endpoint: string, payload: unknown, deepgramRef = refs.deepgram,
-): Promise<{ configured: boolean }> {
+): Promise<{ configured: boolean; overrideConfigured?: boolean }> {
   if (endpoint === 'status') {
     const input = requestSchema.parse(payload)
+    if (input.slot === 'deepseek-tts') return deepseekCredentialStatus(ctx)
     const info = await ctx.credentials.describe(voiceCredentialRef(input.slot, input.baseUrl, deepgramRef))
     return { configured: info.configured }
   }
@@ -75,11 +94,13 @@ export async function voiceCredentialOperation(
     const current = await ctx.credentials.resolve(ref)
     if (current) {
       if (current.value !== input.value) throw new Error('Stored voice credential differs from browser credential')
+      if (input.slot === 'deepseek-tts') return deepseekCredentialStatus(ctx)
       return { configured: true }
     }
   }
   if (input.value === '') await ctx.credentials.unset(ref)
   else await ctx.credentials.set(ref, input.value)
+  if (input.slot === 'deepseek-tts') return deepseekCredentialStatus(ctx)
   return { configured: (await ctx.credentials.describe(ref)).configured }
 }
 
