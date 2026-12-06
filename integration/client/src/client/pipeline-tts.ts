@@ -1,3 +1,5 @@
+import { hostWebSocketUrl } from './host-address.ts'
+
 /** Bidirectional text/audio transport for native streaming TTS providers. */
 export async function streamPipelineTts(
   route: string,
@@ -11,9 +13,7 @@ export async function streamPipelineTts(
   const first = await input.next()
   signal.throwIfAborted()
   if (first.done) return
-  const url = new URL(`${route}/stream`, window.location.href)
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-  const socket = new WebSocket(url)
+  const socket = new WebSocket(hostWebSocketUrl(`${route}/stream`))
   socket.binaryType = 'arraybuffer'
   let resolveReady!: () => void
   let rejectReady!: (error: unknown) => void

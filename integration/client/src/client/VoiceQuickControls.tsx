@@ -1,6 +1,6 @@
 /**
  * VoiceQuickControls: the live voice clock, manual pause, and mute beside the
- * optional waveform.
+ * optional waveform in the composer status strip.
  *
  * The orb owns turning voice on and off. These are the three things worth
  * reaching mid-session without hovering: how long the voice has been live (or
@@ -25,9 +25,9 @@ import { voiceDisplayName } from './voice-catalog.ts'
 import { thinkingLevelLabel } from './locales.ts'
 import css from './VoiceQuickControls.module.css'
 
-/** Props of the tool-row cluster: the session kit, the dock verbs, and the locale seat. */
+/** Props of the status-strip cluster: the session kit, the dock verbs, and the locale seat. */
 export type VoiceQuickControlsProps =
-  Pick<import('@deepseek-ai/dsh-client-ui-slots').PropsRuntime<'conversation.input.right'>, 'sessionId'>
+  Pick<import('@deepseek-ai/dsh-client-ui-slots').PropsRuntime<'conversation.composer.dock'>, 'sessionId'>
   & MicDockActions
   & PropsLocale<'voice'>
 

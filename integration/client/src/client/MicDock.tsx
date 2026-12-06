@@ -4,7 +4,7 @@
  * One round button, seated where the composer's Send control sits while the
  * draft is empty: it starts voice when off and stops it when on, and the icon
  * says which. Everything else the live loop needs — the elapsed clock, the
- * pause/resume pair, and mute — lives in the tool row beside the waveform
+ * pause/resume pair, and mute — lives in the status strip below the composer
  * (`VoiceQuickControls`), so the whole voice surface stays in the composer and
  * there is no second, floating layout to keep in step.
  *
@@ -57,20 +57,20 @@ export function MicDock({ sessionId, onToggle, onStop, missingCredentials, onOpe
   const pulsing = active && lit && !connecting && phase !== 'standby'
   const color = muted ? 'var(--dsw-alias-state-error-primary, #c2544d)' : phaseColor(phase, error)
   // Voice that is on wears the (darkened) send hue in every live state, standby
-  // included: parking the voice changes what the tool row offers, not how the
+  // included: parking the voice changes what the status strip offers, not how the
   // voice control looks. Muted and failed states keep their own signal colors.
   const live = lit && !muted && error === null
   const fill = live ? LIVE_FILL : color
   const hoverFill = live ? LIVE_HOVER : color
   // The icon says what the button does: a cross while the voice is connected —
   // standby included, since the control still stops the voice and resuming
-  // belongs to the tool row's resume button — the moving bars while the
+  // belongs to the status strip's resume button — the moving bars while the
   // connection opens, and the crossed mic when muted.
   const glyph = error !== null ? 'warn' : muted ? 'mic-off' : connecting ? 'wave' : active ? 'stop' : 'wave'
   const scale = pulsing ? 1 + voice.level * 0.08 : 1
   // The hover hint belongs to the button only while the voice is off: it names
   // the action ("Start voice chat"), or carries a leftover failure. A live
-  // button shows no status label — the tool row already says what is happening.
+  // button shows no status label — the status strip already says what is happening.
   const hint = active ? null : error !== null ? `${t('mic.err')}: ${error}` : t('status.idle')
 
   const keyName = (slot: VoiceCredentialSlot): string => {
@@ -88,7 +88,7 @@ export function MicDock({ sessionId, onToggle, onStop, missingCredentials, onOpe
 
 
   const onClick = (): void => {
-    // The cross means stop in every live state, standby included; the tool row
+    // The cross means stop in every live state, standby included; the status strip
     // owns resuming a parked voice.
     if (active) {
       onStop(sessionId)

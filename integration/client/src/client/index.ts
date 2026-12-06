@@ -450,8 +450,8 @@ export function apply(ctx: ClientContext): void {
     },
     }
   }
-  ctx.slots.inject('conversation.input.right', () => ctx.slots.register({
-    name: 'conversation.input.right', id: 'voice-quick-controls', order: 30, locale: NS, inject: voiceActions,
+  ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
+    name: 'conversation.composer.dock', id: 'voice-quick-controls', order: 30, locale: NS, inject: voiceActions,
   }, VoiceQuickControls))
   // The control itself sits in the composer's empty-draft seat (the Send
   // position); the headless guard keeps a session's voice from outliving the

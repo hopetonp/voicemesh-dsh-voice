@@ -4,6 +4,14 @@
 
 - Prepare the public Harness integration repository and bundled-Composer distribution workflow.
 
+## 0.1.0-beta.16
+
+- Keep live voice status and mute controls visible while Harness voice input is active.
+
+## 0.1.0-beta.15
+
+- Route pipeline streaming speech synthesis to the Harness host in Desktop.
+
 ## 0.1.0-beta.14
 
 - Use the configured Harness DeepSeek API-key reference for TTS unless a dedicated TTS override is saved.
