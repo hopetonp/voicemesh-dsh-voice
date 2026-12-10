@@ -41,7 +41,7 @@ import { VoiceSetupPrompt } from './VoiceSetupPrompt.tsx'
 import { attachVoiceLoop, STT_ROUTE, STT_STREAM_ROUTE, STT_WS_ROUTE, TTS_ROUTE, HEALTH_ROUTE } from './dsh-transport.ts'
 import { SileroVad } from './silero-vad.ts'
 import { READ_BACK_TEST } from './VoiceSettings.tsx'
-import { clearVoiceCredentialStatuses, createVoiceConfigHandle, normalizeVoiceConfig, type VoiceConfig } from './config.ts'
+import { clearVoiceCredentialStatuses, createNormalizedVoiceConfigSource, createVoiceConfigHandle, normalizeVoiceConfig, type VoiceConfig } from './config.ts'
 import { createVoiceRuntimeStore } from './state.ts'
 import type { MicDockActions } from './slots.ts'
 import type { VoiceSettingsInjected } from './VoiceSettings.tsx'
@@ -124,8 +124,9 @@ export function apply(ctx: ClientContext): void {
   const legacyCredentials = takeLegacyVoiceCredentials()
   const configHandle = createVoiceConfigHandle()
   const config = configHandle.create()
+  const configSource = createNormalizedVoiceConfigSource({ getSnapshot: config.getSnapshot, subscribe: config.subscribe })
   const voice = createVoiceRuntimeStore()
-  const transcriptView = createVoiceTranscriptNodeView(voice, { getSnapshot: config.getSnapshot, subscribe: config.subscribe })
+  const transcriptView = createVoiceTranscriptNodeView(voice, configSource)
   ctx.inject(['uiConversation'], (scope) => {
     scope.slots.inject('conversation.chat.node', () => [
       scope.uiConversation.events.register(createVoiceTranscriptDefinition()),
@@ -450,8 +451,7 @@ export function apply(ctx: ClientContext): void {
     },
     sources: {
       voice,
-      // config is a StoreInstance: getSnapshot/subscribe satisfy ObservableSnapshot.
-      config: { getSnapshot: config.getSnapshot, subscribe: config.subscribe },
+      config: configSource,
     },
     }
   }
@@ -480,7 +480,7 @@ export function apply(ctx: ClientContext): void {
   const settingsInjected = (): VoiceSettingsInjected => ({
       sources: {
         voice,
-        config: { getSnapshot: config.getSnapshot, subscribe: config.subscribe },
+        config: configSource,
         locale: {
           getSnapshot: () => ctx.locale.getSnapshot(),
           subscribe: listener => ctx.locale.subscribe(listener),

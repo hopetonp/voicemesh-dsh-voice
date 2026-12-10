@@ -4,6 +4,10 @@
 
 - Prepare the public Harness integration repository and bundled-Composer distribution workflow.
 
+## 0.1.0-beta.18
+
+- Apply saved voice interface defaults consistently to the settings editor, panel, orb, and transcript history.
+
 ## 0.1.0-beta.17
 
 - Add the Voice panel interface with auto-size, playback animation, and live captions.

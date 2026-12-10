@@ -9,7 +9,7 @@
  * API keys are stored by the host credential service. These fields contain
  * only configured-status markers, never the key values.
  */
-import { defineStore, type BakedActions } from '@deepseek-ai/dsh-client-store'
+import { defineStore, type BakedActions, type ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { StoreHandle } from '@deepseek-ai/dsh-client-store'
 
 /** Locales supported by the bundled keyword-spotting packs. */
@@ -525,6 +525,23 @@ export function normalizeVoiceConfig(partial: Partial<VoiceConfig> = {}): VoiceC
     throw new Error('STS caption pace must be a positive finite number')
   }
   return out
+}
+
+/** Give every voice UI component the same legacy defaults used by settings. */
+export function createNormalizedVoiceConfigSource(source: ObservableSnapshot<VoiceConfig>): ObservableSnapshot<VoiceConfig> {
+  let previous: VoiceConfig | undefined
+  let normalized: VoiceConfig | undefined
+  return {
+    getSnapshot: () => {
+      const current = source.getSnapshot()
+      if (current !== previous || normalized === undefined) {
+        previous = current
+        normalized = normalizeVoiceConfig(current)
+      }
+      return normalized
+    },
+    subscribe: source.subscribe,
+  }
 }
 
 /** URL presets for custom OpenAI-compatible connections; keys remain endpoint-bound on the host. */
