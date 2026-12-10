@@ -12,18 +12,18 @@ In DeepSeek Harness, enable **Experimental plugins → Custom plugin markets**. 
 https://raw.githubusercontent.com/hopetonp/voicemesh-dsh-voice/main/market/index.json
 ```
 
-Open the VoiceMesh card to install beta.16.
+Open the VoiceMesh card to install beta.17.
 
 ### In the app (Web or Desktop)
 
-Open **Plugins → Add plugin** in DeepSeek Harness, enter `@voicemesh/dsh-voice@0.1.0-beta.16`, and install it. Restart DeepSeek Harness, then enable **Voice Conversation by Hopeton** in **Plugins** and open its settings editor. Registry installs show newer versions under **Versions**; select **Show prereleases** for beta updates.
+Open **Plugins → Add plugin** in DeepSeek Harness, enter `@voicemesh/dsh-voice@0.1.0-beta.17`, and install it. Restart DeepSeek Harness, then enable **Voice Conversation by Hopeton** in **Plugins** and open its settings editor. Registry installs show newer versions under **Versions**; select **Show prereleases** for beta updates.
 
 ### Optional terminal setup for Web
 
 If you manage the Web profile from a terminal, install the same package with:
 
 ```sh
-dsh plugin --profile web add @voicemesh/dsh-voice@0.1.0-beta.16
+dsh plugin --profile web add @voicemesh/dsh-voice@0.1.0-beta.17
 ```
 
 Restart the Web profile after installing or updating the plugin.
@@ -34,10 +34,10 @@ In DeepSeek Harness, open **Plugins → Add plugin** and paste either the reposi
 
 ```text
 https://github.com/hopetonp/voicemesh-dsh-voice
-https://github.com/hopetonp/voicemesh-dsh-voice/releases/download/v0.1.0-beta.16/voicemesh-dsh-voice-0.1.0-beta.16.tgz
+https://github.com/hopetonp/voicemesh-dsh-voice/releases/download/v0.1.0-beta.17/voicemesh-dsh-voice-0.1.0-beta.17.tgz
 ```
 
-The GitHub and npm installation commands above target beta.16.
+The GitHub and npm installation commands above target beta.17.
 
 Install it, restart Harness, then enable **Voice Conversation by Hopeton** in **Plugins**.
 
@@ -57,6 +57,8 @@ Realtime model choices come from VoiceMesh Composer's provider catalog for the s
 
 In **Conversation**, enable **Plain-language summaries** to have coding results explained in everyday language. The preference applies to pipeline and live voice and is off by default.
 
+With GPT Live, enable **Ask before starting work while agent is busy** to choose whether a coding request waits in the queue or runs in parallel. It is off by default.
+
 ## Supported provider choices
 
 | Mode | Current choices |
@@ -70,7 +72,9 @@ The model and voice lists depend on the selected provider and its current config
 
 VoiceMesh does not download or choose local pipeline speech models automatically. If you select a local speech engine, download its model pack through the setup flow and select it there. A local speech-recognition or synthesis engine does not make the selected conversational model local.
 
-The chat composer shows a voice control for an empty draft and Send while text is present. Live voice status and mute controls stay below the composer, including while Harness voice input is active. Cumulative provider transcript items appear as one utterance, including when the provider changes item IDs.
+With **Embedded with orb**, the chat composer shows a voice control for an empty draft and Send while text is present. Live voice status and mute controls stay below the composer, including while Harness voice input is active. Live transcript fragments from one exchange stay in one row per speaker, even when the speakers' fragments interleave. When speech starts a coding task, chat shows the task message once.
+
+In **General**, **Voice panel** is the default voice interface above the composer. It grows with the current transcript by default; turn off **Auto-size voice panel** to keep a fixed height. Its gradient responds to microphone or playback audio. Pipeline speech text appears before playback and brightens as audio plays. With the panel expanded, live speech moves into chat history when the speaker changes or the call ends; with it minimized, speech updates in history as it is spoken. Choose **Embedded with orb** for the compact voice interface.
 
 To remove the plugin in Web or Desktop, open **Plugins**, uninstall it, and restart.
 

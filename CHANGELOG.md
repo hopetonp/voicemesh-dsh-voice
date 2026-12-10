@@ -4,6 +4,13 @@
 
 - Prepare the public Harness integration repository and bundled-Composer distribution workflow.
 
+## 0.1.0-beta.17
+
+- Add the Voice panel interface with auto-size, playback animation, and live captions.
+- Keep voice transcripts in speaker order and move them to chat history as turns finish.
+- Add an optional GPT Live choice to queue new work or start a parallel subagent while the coding agent is busy.
+- Fix voice connection startup when the busy-agent option is enabled.
+
 ## 0.1.0-beta.16
 
 - Keep live voice status and mute controls visible while Harness voice input is active.

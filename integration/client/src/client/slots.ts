@@ -21,6 +21,8 @@ export interface MicDockActions {
   onMute(): void
   /** Toggle speaker mute (silences playback without stopping the loop). */
   onSpeakerMute(): void
+  /** Expand or minimize the current call panel. */
+  onCallPanelMinimized(minimized: boolean): void
   /** Read the last agent reply back aloud. */
   onReadBack(): void
   /** Missing host-managed keys for the currently selected voice route. */

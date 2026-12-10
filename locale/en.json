@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "Voice Conversation by Hopeton",
-    "description": "Talk with your coding agent using live speech; first use may require installing local speech models or configuring a supported cloud provider."
+    "description": "Talk with your coding agent using live speech; first use may require installing local speech models or configuring a supported cloud provider.",
+    "detail": "PLUGIN_DETAILS.md"
   }
 }

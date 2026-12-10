@@ -10,6 +10,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-client-connection'
 import type {} from '@deepseek-ai/dsh-api-session-controller'
+import type {} from '@deepseek-ai/dsh-subagent'
 import { SessionId, type Session } from '@deepseek-ai/dsh-session'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import { randomUUID } from 'node:crypto'
@@ -26,7 +27,7 @@ import { xaiStsProvider } from '@voicemesh/composer/server'
 import { geminiStsProvider } from '@voicemesh/composer/server'
 import { openaiStsProvider } from '@voicemesh/composer/server'
 import { resolveOpenaiStsAccess } from './sts-openai-access.ts'
-import { StsTasks, stsTaskTools } from './sts-tasks.ts'
+import { hasVoiceSubagents, StsTasks, stsTaskTools } from './sts-tasks.ts'
 
 const startSchema = z.strictObject({
   offer: z.string().min(1).optional(),
@@ -37,6 +38,7 @@ const startSchema = z.strictObject({
   responseDetail: z.enum(['concise', 'detailed']).default('concise'),
   progressMode: z.enum(['outcome', 'milestones']).default('outcome'),
   plainLanguageSummaries: z.boolean().default(false),
+  askBeforeBusyTask: z.boolean().default(false),
   transcriptHistory: z.boolean().default(false),
   backchannelEnabled: z.boolean().default(false),
   endConversationEnabled: z.boolean().default(false),
@@ -328,7 +330,10 @@ export function mountStsLive(ctx: Context, config: StsLiveConfig): void {
           await recorder?.record('connection', parsed.data, lifetime.signal)
           if (parsed.data.responseId === playbackResponse) { playbackBusy = false; announce() }
         } else if (parsed.data.type === 'voice.live-playback') {
+          const wasSpeaking = nativePlaybackSpeaking
           nativePlaybackSpeaking = parsed.data.speaking
+          if (!wasSpeaking && nativePlaybackSpeaking) live?.beginAssistantPlayback()
+          if (wasSpeaking && !nativePlaybackSpeaking) live?.noteAssistantPlaybackIdle()
           announce()
         } else if (parsed.data.type === 'voice.result-played') {
           await recorder?.record('connection', parsed.data, lifetime.signal)
@@ -438,7 +443,12 @@ export function mountStsLive(ctx: Context, config: StsLiveConfig): void {
         () => ctx.sessions.flush(session), provider)
       recorder = recording
       readOutput = turn => lastOutput(session, Math.floor(config.maxQueuedBytes / 8), turn)
-      tasks = new StsTasks(session, conversation, recording, ctx.sessionController)
+      const voiceSubagents = settings.askBeforeBusyTask ? ctx.subagents : undefined
+      if (voiceSubagents !== undefined && !hasVoiceSubagents(voiceSubagents)) {
+        throw new Error('This Harness does not support parallel voice work')
+      }
+      tasks = new StsTasks(session, conversation, recording, ctx.sessionController,
+        voiceSubagents === undefined ? undefined : { parent: found.agent, subagents: voiceSubagents })
       // Prior terminal tasks are available to status queries; opening voice does not announce stale completions.
       for (const state of tasks.states()) if (['completed', 'failed', 'stopped'].includes(state.status)) announced.add(state.requestId)
       const collectionAt = performance.now()
@@ -470,7 +480,9 @@ export function mountStsLive(ctx: Context, config: StsLiveConfig): void {
         (requestId, phase) => {
           const turn = tasks?.states().find(state => state.requestId === requestId)?.turn
           if (turn !== undefined) send({ type: 'voice.result-delivery', turn, phase })
-        })
+        }, (role, id) => { send({ type: 'voice.caption-finalized', role, id }) },
+        settings.askBeforeBusyTask ? () => found.agent.status === 'running' : undefined)
+        tasks.setParallelSettledListener(() => { void live?.completed() })
       }
       unwatch = ctx.on('session/event', (owner, event) => {
         if (owner !== session) return

@@ -45,11 +45,25 @@ export function createStsController(config: () => VoiceConfig, voice: VoiceRunti
       return { ...provider, nativePlayback: provider.provider === 'openai-live',
         ...(provider.transport === 'webrtc' ? { rtcAdapter: () => createStsWebRtcAdapter(provider.provider, settings) } : {}) }
     },
-    socket: () => new WebSocket(hostWebSocketUrl('/voice-sts/live')),
+    socket: () => {
+      const socket = new WebSocket(hostWebSocketUrl('/voice-sts/live'))
+      socket.addEventListener('message', message => {
+        if (typeof message.data !== 'string') return
+        let event: unknown
+        try { event = JSON.parse(message.data) }
+        catch (_error) { return } // The Composer controller reports malformed frames.
+        if (typeof event !== 'object' || event === null || !('type' in event) || !('id' in event)
+          || typeof event.id !== 'string' || !('role' in event)
+          || (event.role !== 'user' && event.role !== 'assistant')) return
+        if (event.type === 'voice.live-caption') voice.setCallCaption(event.id, event.role)
+        if (event.type === 'voice.caption-finalized') voice.finalizeCallCaption(event.id, event.role)
+      })
+      return socket
+    },
     start: (sessionId, settings, _provider, offer) => {
       const provider = resolveStsSettings(settings)
       return { ...(offer === undefined ? {} : { offer }), type: 'start', responseDetail: settings.responseDetail, progressMode: settings.progressMode,
-        plainLanguageSummaries: settings.plainLanguageSummaries,
+        plainLanguageSummaries: settings.plainLanguageSummaries, askBeforeBusyTask: settings.askBeforeBusyTask,
         sessionId, ...(provider.provider === 'openai-live' ? { selection: selection() } : {}), provider: provider.provider, model: provider.model, voice: provider.voice, silenceSec: settings.stsSilenceSec,
         thinking: settings.stsThinking, endConversationEnabled: settings.endConversationEnabled,
         transcriptHistory: settings.transcriptHistory, backchannelEnabled: settings.backchannelEnabled }

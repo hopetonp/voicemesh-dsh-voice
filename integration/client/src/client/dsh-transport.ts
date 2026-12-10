@@ -20,7 +20,7 @@ import { PipelineConversation } from './pipeline-conversation.ts'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionFace } from '@deepseek-ai/dsh-api-session-controller/client'
-import { createPipelinePlayback } from '@voicemesh/composer/browser'
+import { createPipelinePlayback, speechMarkdown } from '@voicemesh/composer/browser'
 import { createMicCapture, type MicHandle } from '@voicemesh/composer/browser'
 import { createVoiceWakeChannel, shouldListen, type VoiceWakeChannel } from './wake-channel.ts'
 import { hostWebSocketUrl } from './host-address.ts'
@@ -110,6 +110,9 @@ export interface VoiceDeps {
   getTtsEngine(): string
   /** The full persisted voice config (for the loop's live reads). */
   getConfig(): VoiceConfig
+  /** Present generated speech and its audible prefix without delaying playback. */
+  onSpeechText?(text: string): void
+  onSpeechRevealed?(text: string): void
   /**
    * Activate voice exactly as the microphone button does. The wake phrase is a second way to press
    * that button and nothing more — the app owns what activation means (which session, whether one
@@ -179,6 +182,7 @@ export function buildDshTransport(
   listConversationalModels(): Promise<ConversationalModels>
 } {
   let ttsCut = false
+  let activeSpeechRun = 0
   const keyHeaders = (_engine: string): Record<string, string> => ({ 'X-Stt-Model': pipelineModel(deps.getConfig(), 'stt') })
 
   /** Resolve the live session face bound to a session id, or undefined. */
@@ -242,7 +246,19 @@ export function buildDshTransport(
     nativeStream = false, sessionId?: string,
   ): Promise<void> => {
     ttsCut = false
-    await playback.play(texts, onStart, signal, false, async (caption, captionId) => {
+    const speechRun = ++activeSpeechRun
+    let speechText = ''
+    deps.onSpeechText?.('')
+    deps.onSpeechRevealed?.('')
+    const observed = (async function* () {
+      for await (const text of speechMarkdown(texts)) {
+        speechText += `${speechText === '' ? '' : ' '}${text}`
+        if (activeSpeechRun === speechRun) deps.onSpeechText?.(speechText)
+        yield text
+      }
+    })()
+    await playback.play(observed, onStart, signal, false, async (caption, captionId) => {
+      if (activeSpeechRun === speechRun) deps.onSpeechRevealed?.(caption.text)
       if (!sessionId || !deps.getConfig().transcriptHistory) return
       const connection = ctx.get('connection') as ConnectionHandle | undefined
       if (connection === undefined) throw new Error('Voice connection unavailable')

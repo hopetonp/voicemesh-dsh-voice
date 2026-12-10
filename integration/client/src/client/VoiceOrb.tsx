@@ -62,7 +62,7 @@ export function VoiceOrb({ sessionId, onToggle, sources, t }:
   const lastSettled = useRef(voice.phase)
   const reconnecting = voice.phase === 'connecting' && lastSettled.current === 'standby'
   if (voice.phase !== 'connecting') lastSettled.current = voice.phase
-  const visible = assistantOrbEnabled(config)
+  const visible = config.voiceUi !== 'call-panel' && assistantOrbEnabled(config)
     && (isActivePhase(voice.phase) || voice.phase === 'standby' || reconnecting) && voice.error === null
   const metering = visible && isActivePhase(voice.phase)
   const speaking = metering && !config.speakerMuted && intensity > 0.018
@@ -112,9 +112,9 @@ export function VoiceOrb({ sessionId, onToggle, sources, t }:
       data-speaking={speaking || undefined}
       data-standby={standby || reconnecting || undefined}
       style={{
-        ['--voice-orb-scale' as string]: (1 + intensity * 0.12).toFixed(3),
-        ['--voice-orb-shadow' as string]: `${(22 + intensity * 24).toFixed(1)}%`,
-        ['--voice-orb-cloud-growth' as string]: (intensity * .28).toFixed(3),
+        ['--voice-orb-scale' as string]: (1 + intensity * 0.18).toFixed(3),
+        ['--voice-orb-shadow' as string]: `${(22 + intensity * 35).toFixed(1)}%`,
+        ['--voice-orb-cloud-growth' as string]: (intensity * .42).toFixed(3),
       }}
     >
       <span className={css.cloud} aria-hidden />

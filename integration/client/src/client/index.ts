@@ -31,10 +31,11 @@ import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import { resolveStsSettings } from './sts-settings.ts'
 import { missingVoiceCredentials } from './voice-credential-readiness.ts'
 import { parseStsModelListing, type StsModelListing } from './sts-model.ts'
-import { voiceTranscriptDefinition } from './voice-transcript.ts'
-import { VoiceTranscriptNodeView } from './VoiceTranscriptNodeView.tsx'
+import { createVoiceTranscriptDefinition } from './voice-transcript.ts'
+import { createVoiceTranscriptNodeView } from './VoiceTranscriptNodeView.tsx'
 import { MicDockOverlay, VoiceSessionGuard } from './MicDock.tsx'
 import { VoiceOrb } from './VoiceOrb.tsx'
+import { VoiceCallPanel } from './VoiceCallPanel.tsx'
 import { VoiceSettings } from './VoiceSettings.tsx'
 import { VoiceSetupPrompt } from './VoiceSetupPrompt.tsx'
 import { attachVoiceLoop, STT_ROUTE, STT_STREAM_ROUTE, STT_WS_ROUTE, TTS_ROUTE, HEALTH_ROUTE } from './dsh-transport.ts'
@@ -119,17 +120,19 @@ export const inject = ['slots', 'layout', 'locale', 'remote', 'sessions']
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'voice-client: dictionaries')
   const t = ctx.locale.bind(NS)
-  ctx.inject(['uiConversation'], (scope) => {
-    scope.slots.inject('conversation.chat.node', () => [
-      scope.uiConversation.events.register(voiceTranscriptDefinition),
-      scope.slots.register({ name: 'conversation.chat.node', key: 'voice-transcript', locale: NS }, VoiceTranscriptNodeView),
-    ])
-  })
-
   // Durable config (persisted) + the live loop state, shared by both faces.
   const legacyCredentials = takeLegacyVoiceCredentials()
   const configHandle = createVoiceConfigHandle()
   const config = configHandle.create()
+  const voice = createVoiceRuntimeStore()
+  const transcriptView = createVoiceTranscriptNodeView(voice, { getSnapshot: config.getSnapshot, subscribe: config.subscribe })
+  ctx.inject(['uiConversation'], (scope) => {
+    scope.slots.inject('conversation.chat.node', () => [
+      scope.uiConversation.events.register(createVoiceTranscriptDefinition()),
+      scope.slots.register({ name: 'conversation.chat.node', key: 'voice-transcript', locale: NS }, transcriptView),
+    ])
+  })
+
   let credentialStatusReady = false
   const credentialStatusListeners = new Set<() => void>()
   const credentialStatus = {
@@ -144,7 +147,6 @@ export function apply(ctx: ClientContext): void {
     credentialStatusReady = true
     for (const listener of credentialStatusListeners) listener()
   }
-  const voice = createVoiceRuntimeStore()
   const credentialActions = {
     deepgram: config.actions.setDeepgramCredential,
     'deepseek-tts': config.actions.setDeepseekTtsCredential,
@@ -240,6 +242,8 @@ export function apply(ctx: ClientContext): void {
     getSttEngine: () => cfg().sttEngine,
     getTtsEngine: () => cfg().ttsEngine,
     getConfig: () => cfg(),
+    onSpeechText: text => voice.setSpeechText(text),
+    onSpeechRevealed: text => voice.setSpeechRevealed(text),
     // The wake phrase presses the same button the dock does. Late-bound because that action is
     // defined below this call.
     onWakePhrase: () => wakeActions(),
@@ -434,6 +438,7 @@ export function apply(ctx: ClientContext): void {
     onSpeakerMute: () => {
       config.actions.setSpeakerMuted(!config.getSnapshot().speakerMuted)
     },
+    onCallPanelMinimized: minimized => { voice.setCallPanelMinimized(minimized) },
     listStsModels: discoverStsModels,
     onReadBack: () => {
       // Speak the last agent output through the normal conversational route.
@@ -468,6 +473,9 @@ export function apply(ctx: ClientContext): void {
   ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
     name: 'conversation.input.dock', id: 'voice-assistant-orb', order: 20, locale: NS, inject: voiceActions,
   }, VoiceOrb))
+  ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+    name: 'conversation.input.dock', id: 'voice-call-panel', order: 21, locale: NS, inject: voiceActions,
+  }, VoiceCallPanel))
   /** Reuse the existing settings page's actions and observable sources in both Plugin slots. */
   const settingsInjected = (): VoiceSettingsInjected => ({
       sources: {

@@ -43,8 +43,20 @@ export interface VoicePhaseState {
   activeSeconds: number
   /** The live in-progress transcript (streaming STT), empty when none. */
   transcript: string
+  /** Time the live user transcript last changed. */
+  transcriptChangedAt: number
   /** The most recent agent reply, for the "read back last output" action. */
   lastReply: string
+  /** Time the agent reply transcript last changed. */
+  replyChangedAt: number
+  /** Generated speech ready for playback, including words not yet heard. */
+  speechText: string
+  /** Prefix of speechText that has reached the audio output. */
+  speechRevealed: string
+  /** The live caption's identity and durable handoff to chat history. */
+  callCaption?: { readonly id: string; readonly role: 'user' | 'assistant'; readonly finalized: boolean }
+  /** Whether the call panel is reduced to its header. */
+  callPanelMinimized?: boolean
   /** Speech-detection health (silero ready vs. energy fallback). */
   vadStatus: VoiceVadStatus | null
   /**
@@ -68,6 +80,11 @@ export interface VoiceRuntimeStore {
   setActiveSeconds(seconds: number): void
   setTranscript(transcript: string): void
   setLastReply(lastReply: string): void
+  setSpeechText(text: string): void
+  setSpeechRevealed(text: string): void
+  setCallCaption(id: string, role: 'user' | 'assistant'): void
+  finalizeCallCaption(id: string, role: 'user' | 'assistant'): void
+  setCallPanelMinimized(minimized: boolean): void
   setVadStatus(status: VoiceVadStatus | null): void
   /** Publish a transient notice, or clear it early with null. */
   setNotice(notice: string | null): void
@@ -80,7 +97,12 @@ export const INITIAL_VOICE_STATE: VoicePhaseState = {
   level: 0,
   activeSeconds: 0,
   transcript: '',
+  transcriptChangedAt: 0,
   lastReply: '',
+  replyChangedAt: 0,
+  speechText: '',
+  speechRevealed: '',
+  callPanelMinimized: false,
   vadStatus: null,
   notice: null,
 }
@@ -112,7 +134,12 @@ export function createVoiceRuntimeStore(): VoiceRuntimeStore {
     subscribe: store.subscribe,
     setPhase: phase => store.update((s) => {
       s.phase = phase
+      if (phase === 'idle' || phase === 'listening' || phase === 'transcribing') {
+        s.speechText = ''
+        s.speechRevealed = ''
+      }
       if (phase === 'idle') s.notice = null
+      if (phase === 'idle') { delete s.callCaption; s.callPanelMinimized = false }
     }),
     setError: error => store.update((s) => {
       s.error = error
@@ -122,8 +149,25 @@ export function createVoiceRuntimeStore(): VoiceRuntimeStore {
     setNotice,
     setLevel: level => store.update((s) => { s.level = level }),
     setActiveSeconds: seconds => store.update((s) => { s.activeSeconds = seconds }),
-    setTranscript: transcript => store.update((s) => { s.transcript = transcript }),
-    setLastReply: lastReply => store.update((s) => { s.lastReply = lastReply }),
+    setTranscript: transcript => store.update((s) => {
+      if (s.transcript !== transcript) s.transcriptChangedAt = Date.now()
+      s.transcript = transcript
+    }),
+    setLastReply: lastReply => store.update((s) => {
+      if (s.lastReply !== lastReply) s.replyChangedAt = Date.now()
+      s.lastReply = lastReply
+    }),
+    setSpeechText: text => store.update((s) => { s.speechText = text }),
+    setSpeechRevealed: text => store.update((s) => { s.speechRevealed = text }),
+    setCallCaption: (id, role) => store.update((s) => {
+      if (s.callCaption?.id !== id || s.callCaption.role !== role || s.callCaption.finalized) {
+        s.callCaption = { id, role, finalized: false }
+      }
+    }),
+    finalizeCallCaption: (id, role) => store.update((s) => {
+      if (s.callCaption?.id === id && s.callCaption.role === role) s.callCaption = { id, role, finalized: true }
+    }),
+    setCallPanelMinimized: minimized => store.update((s) => { s.callPanelMinimized = minimized }),
     setVadStatus: vadStatus => store.update((s) => { s.vadStatus = vadStatus }),
   }
 }

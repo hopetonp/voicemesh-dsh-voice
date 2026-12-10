@@ -488,7 +488,7 @@ export function apply(ctx: Context, config: Config): void {
   })
   const lastOutputPath = config.lastOutputPath ?? '/api/voice/last-output'
   const lastOutputDbPath = config.lastOutputDbPath ?? join(homedir(), '.dsh', 'voice-spoken-memory.sqlite')
-  ctx.inject(['connection', 'sessionController', 'sessions'], (connected) => {
+  ctx.inject(['connection', 'sessionController', 'sessions', 'subagents'], (connected) => {
     mountPipelineTts(connected, `${config.ttsPath}/stream`, connect, config.stsMaxQueuedBytes ?? 1048576, config.stsProbeTimeoutMs ?? 15000, config.deepgramKey)
     const pipelineTool = createPipelineTools(connected)
     connected.effect(() => registerVoiceRpc(connected.connection, '/voice-pipeline', async (endpoint, payload, signal) => {

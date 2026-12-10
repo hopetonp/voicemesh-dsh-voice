@@ -145,8 +145,19 @@ interface PrimaryAction {
 export function MicDockOverlay(props: MicDockProps) {
   const root = useRef<HTMLDivElement>(null)
   const [action, setAction] = useState<PrimaryAction | null>(null)
+  const config = useSyncExternalStore(props.sources.config.subscribe, props.sources.config.getSnapshot)
+  const voice = useSyncExternalStore(props.sources.voice.subscribe, props.sources.voice.getSnapshot)
+  const lastSettled = useRef(voice.phase)
+  const reconnecting = voice.phase === 'connecting' && lastSettled.current === 'standby'
+  if (voice.phase !== 'connecting') lastSettled.current = voice.phase
+  const panelOwnsControls = config.voiceUi === 'call-panel' && voice.phase !== 'idle'
+    && voice.phase !== 'error' && (voice.phase !== 'connecting' || reconnecting)
 
   useLayoutEffect(() => {
+    if (panelOwnsControls) {
+      setAction(null)
+      return
+    }
     const overlay = root.current
     if (overlay === null) return
     const card = overlay.closest<HTMLElement>('[data-composer-card]')
@@ -220,7 +231,7 @@ export function MicDockOverlay(props: MicDockProps) {
       attributeFilter: ['contenteditable', 'disabled'],
     })
     return () => { observer.disconnect(); restore() }
-  }, [])
+  }, [panelOwnsControls])
 
   if (action === null) return <div ref={root} className={css.overlay} />
   return (

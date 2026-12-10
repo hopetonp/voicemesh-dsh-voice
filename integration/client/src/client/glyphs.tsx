@@ -124,6 +124,39 @@ export function GlyphStop({ size = 18 }: GlyphProps) {
   )
 }
 
+/** Outline microphone used by the call panel. */
+export function GlyphCallMic({ size = 18, muted = false }: GlyphProps & { muted?: boolean }) {
+  return <svg width={size} height={size} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <rect x="7.2" y="2.4" width="5.6" height="10.2" rx="2.8" stroke="currentColor" strokeWidth="1.25" />
+    <path d="M4.7 9.4a5.3 5.3 0 0 0 10.6 0M10 14.8v2.8m-3 0h6" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
+    {muted && <path d="M3 3 17 17" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />}
+  </svg>
+}
+
+/** Outline speaker used by the call panel. */
+export function GlyphCallSpeaker({ size = 18, muted = false }: GlyphProps & { muted?: boolean }) {
+  return <svg width={size} height={size} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="M3 7.4h3l3.6-3v11.2L6 12.6H3V7.4Z" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />
+    {muted
+      ? <path d="m13 7 4 6m0-6-4 6" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
+      : <path d="M12 7.1a4 4 0 0 1 0 5.8m2-8a7 7 0 0 1 0 10.2" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />}
+  </svg>
+}
+
+/** Thin cross for the call panel's stop control. */
+export function GlyphCallStop({ size = 18 }: GlyphProps) {
+  return <svg width={size} height={size} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="M5 5 15 15M15 5 5 15" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" />
+  </svg>
+}
+
+/** Outline play mark for resuming a parked call. */
+export function GlyphCallResume({ size = 18 }: GlyphProps) {
+  return <svg width={size} height={size} viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="m7 4.5 8 5.5-8 5.5V4.5Z" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" />
+  </svg>
+}
+
 /** Two offset sheets — copy the failure text. */
 export function GlyphCopy({ size = 18 }: GlyphProps) {
   return (

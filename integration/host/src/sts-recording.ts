@@ -31,16 +31,16 @@ declare module '@deepseek-ai/dsh-session/types' {
     /** Reconstructable STS provider traffic, separate from the coding model's message surface. */
     'voice/sts/event': StsRecordedEvent
     /** Legacy transcript rows in logs written before plugin records; read-only for history. */
-    'voice/sts/transcript': { role: 'user' | 'assistant'; text: string; conversationId: string; streamId: string; phase: 'start' | 'update' | 'final'; interrupted?: boolean }
+    'voice/sts/transcript': { role: 'user' | 'assistant'; text: string; conversationId: string; streamId: string; phase: 'start' | 'update' | 'final'; interrupted?: boolean; taskRequestId?: string }
   }
 }
 
 /** Build one transcript record; kept pure so its shape is testable without a Session. */
 export function transcriptRecord(conversationId: StsConversationId, role: 'user' | 'assistant', text: string,
-  streamId: string, phase: 'start' | 'update' | 'final', interrupted: boolean): { type: typeof TRANSCRIPT_RECORD; data: VoiceTranscript } {
+  streamId: string, phase: 'start' | 'update' | 'final', interrupted: boolean, taskRequestId?: string): { type: typeof TRANSCRIPT_RECORD; data: VoiceTranscript } {
   return {
     type: TRANSCRIPT_RECORD,
-    data: { conversationId: String(conversationId), role, text, streamId, phase, ...(interrupted ? { interrupted: true } : {}) },
+    data: { conversationId: String(conversationId), role, text, streamId, phase, ...(interrupted ? { interrupted: true } : {}), ...(taskRequestId === undefined ? {} : { taskRequestId }) },
   }
 }
 
@@ -50,6 +50,8 @@ export class StsRecording {
   private writing = false
   private readonly inputDisplayStreams = new Map<string, string>()
   private lastInputTranscript: { text: string; displayStreamId: string } | undefined
+  private latestUserTranscript: { text: string; displayStreamId: string } | undefined
+  private readonly taskByInputStream = new Map<string, string>()
 
   private persist(append: () => void): Promise<void> {
     const operation = Promise.withResolvers<void>()
@@ -199,9 +201,24 @@ export class StsRecording {
       }
       this.inputDisplayStreams.set(streamId, displayStreamId)
       this.lastInputTranscript = { text: value, displayStreamId }
+      this.latestUserTranscript = { text: value, displayStreamId }
     }
     await this.persist(() => {
-      const record = transcriptRecord(this.conversationId, role, value, displayStreamId, phase, interrupted)
+      const record = transcriptRecord(this.conversationId, role, value, displayStreamId, phase, interrupted,
+        role === 'user' ? this.taskByInputStream.get(displayStreamId) : undefined)
+      this.appendRecord(this.session, record.type, record.data)
+    })
+    signal.throwIfAborted()
+  }
+
+  /** Link the most recent spoken turn to the admitted coding request that represents it in chat. */
+  async linkTaskMessage(requestId: string, signal: AbortSignal): Promise<void> {
+    signal.throwIfAborted()
+    const latest = this.latestUserTranscript
+    if (latest === undefined || this.taskByInputStream.has(latest.displayStreamId)) return
+    await this.persist(() => {
+      this.taskByInputStream.set(latest.displayStreamId, requestId)
+      const record = transcriptRecord(this.conversationId, 'user', latest.text, latest.displayStreamId, 'final', false, requestId)
       this.appendRecord(this.session, record.type, record.data)
     })
     signal.throwIfAborted()

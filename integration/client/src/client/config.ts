@@ -53,6 +53,8 @@ export interface VoiceConfig {
   statusSounds: boolean
   /** Allow the realtime model to end voice chat on farewell intent. */
   endConversationEnabled: boolean
+  /** Ask whether to queue or run coding requests in parallel when the agent is busy. */
+  askBeforeBusyTask: boolean
   /** Maximum buffered browser STS wire bytes. */
   stsMaxQueuedBytes: number
   /** Maximum seconds awaiting playback. */
@@ -171,6 +173,10 @@ export interface VoiceConfig {
   wakeModelDefaultLocale: WakeLocale | ''
   /** Show the assistant-output cloud above the composer during a voice session. */
   assistantOrbEnabled: boolean
+  /** Select the embedded voice controls or the voice panel. */
+  voiceUi: 'current' | 'call-panel'
+  /** Let the call panel size itself to the active voice content. */
+  callPanelAutoSize: boolean
 }
 
 /** The raw (draft-first) write set declared to `defineStore`. A type alias (not
@@ -188,6 +194,7 @@ export type VoiceConfigActions = {
   setGeminiStsModel(draft: VoiceConfig, model: string): void
   setGeminiStsVoice(draft: VoiceConfig, voice: string): void
   setEndConversationEnabled(draft: VoiceConfig, on: boolean): void
+  setAskBeforeBusyTask(draft: VoiceConfig, on: boolean): void
   setVoiceMode(draft: VoiceConfig, mode: 'pipeline' | 'sts'): void
   setDeepgramCredential(draft: VoiceConfig, configured: boolean): void
   setDeepseekTtsCredential(draft: VoiceConfig, configured: boolean): void
@@ -240,6 +247,8 @@ export type VoiceConfigActions = {
   setWakeDefaultModel(draft: VoiceConfig, id: string, locale: WakeLocale): void
   setBackchannelVolume(draft: VoiceConfig, vol: number): void
   setAssistantOrbEnabled(draft: VoiceConfig, on: boolean): void
+  setVoiceUi(draft: VoiceConfig, ui: 'current' | 'call-panel'): void
+  setCallPanelAutoSize(draft: VoiceConfig, on: boolean): void
 }
 
 /** The baked (draft-stripped) write set the UI calls. */
@@ -286,6 +295,7 @@ export const DEFAULT_VOICE_CONFIG: VoiceConfig = {
   transcriptHistory: true,
   statusSounds: true,
   endConversationEnabled: false,
+  askBeforeBusyTask: false,
   stsCloseTimeoutMs: 5000,
   stsConnectTimeoutMs: 15000,
   deepgramCredential: '',
@@ -344,6 +354,8 @@ export const DEFAULT_VOICE_CONFIG: VoiceConfig = {
   wakeModelId: '',
   wakeModelDefaultLocale: 'en',
   assistantOrbEnabled: true,
+  voiceUi: 'call-panel',
+  callPanelAutoSize: true,
 }
 
 /** Older saved settings omit this preference; only an explicit off hides the orb. */
@@ -391,6 +403,7 @@ export function createVoiceConfigHandle(): VoiceConfigHandle {
     persist: 'dsh-voice.config',
     actions: {
       setEndConversationEnabled: (d, on: boolean) => { d.endConversationEnabled = on },
+      setAskBeforeBusyTask: (d, on: boolean) => { d.askBeforeBusyTask = on },
       setVoiceMode: (d, mode: 'pipeline' | 'sts') => { d.voiceMode = mode },
       setDeepgramCredential: (d, configured) => { d.deepgramCredential = configured ? 'deepgram' : '' },
       setDeepseekTtsCredential: (d, configured) => { d.deepseekTtsCredential = configured ? 'deepseek-tts' : '' },
@@ -461,6 +474,8 @@ export function createVoiceConfigHandle(): VoiceConfigHandle {
       setWakeModelId: (d, id: string) => { d.wakeModelId = id; d.wakeModelDefaultLocale = '' },
       setWakeDefaultModel: (d, id, locale) => { d.wakeModelId = id; d.wakeModelDefaultLocale = locale },
       setAssistantOrbEnabled: (d, on: boolean) => { d.assistantOrbEnabled = on },
+      setVoiceUi: (d, ui: 'current' | 'call-panel') => { d.voiceUi = ui },
+      setCallPanelAutoSize: (d, on: boolean) => { d.callPanelAutoSize = on },
     },
   })
 }
@@ -474,8 +489,12 @@ export function normalizeVoiceConfig(partial: Partial<VoiceConfig> = {}): VoiceC
     if (key in DEFAULT_VOICE_CONFIG && v !== undefined) (out as unknown as Record<string, unknown>)[key] = v
   }
   out.responseDetail = partial.responseDetail === 'detailed' ? 'detailed' : 'concise'
+  out.voiceUi = partial.voiceUi === 'current' ? 'current' : 'call-panel'
+  // A saved off preference remains off; new profiles and older settings use auto-size.
+  out.callPanelAutoSize = partial.callPanelAutoSize !== false
   out.progressMode = partial.progressMode === 'milestones' ? 'milestones' : 'outcome'
   out.plainLanguageSummaries = partial.plainLanguageSummaries === true
+  out.askBeforeBusyTask = partial.askBeforeBusyTask === true
   out.statusSounds = true
   out.readBack = true
   out.transcriptHistory = true

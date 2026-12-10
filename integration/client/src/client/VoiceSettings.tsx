@@ -543,6 +543,12 @@ export function VoiceSettings({
 
       <VoiceCard t={t} open={activeSection === 'general'} onToggle={() => toggleSection('general')}
         title={t('settings.controls')} desc={t('settings.controlsHint')}>
+        <SelectField id="voice-ui" label={t('settings.voiceUi')} value={config.voiceUi}
+          options={[
+            { value: 'call-panel', label: t('settings.voiceUiPanel') },
+            { value: 'current', label: t('settings.voiceUiCurrent') },
+          ]} onChange={actions.setVoiceUi} hint={t('settings.voiceUiHint')} />
+        {config.voiceUi === 'current' &&
         <div className={css.field}>
           <ToggleRow
             label={t('settings.assistantOrb')}
@@ -550,7 +556,16 @@ export function VoiceSettings({
             checked={config.assistantOrbEnabled}
             onChange={() => { actions.setAssistantOrbEnabled(!config.assistantOrbEnabled) }}
           />
-        </div>
+        </div>}
+        {config.voiceUi === 'call-panel' &&
+        <div className={css.field}>
+          <ToggleRow
+            label={t('settings.callPanelAutoSize')}
+            desc={t('settings.callPanelAutoSizeHint')}
+            checked={config.callPanelAutoSize}
+            onChange={() => { actions.setCallPanelAutoSize(!config.callPanelAutoSize) }}
+          />
+        </div>}
 
         <Subsection t={t} title={t('settings.wakeStandbyGroup')}>
           <Subsection t={t} title={t('settings.wakeGroup')}>
@@ -844,6 +859,12 @@ export function VoiceSettings({
             checked={config.plainLanguageSummaries}
             onChange={() => { actions.setPlainLanguageSummaries(!config.plainLanguageSummaries) }} />
         </div>
+
+        {config.voiceMode === 'sts' && config.stsProvider === 'openai-live' && <div className={css.field}>
+          <ToggleRow label={t('settings.askBeforeBusyTask')} desc={t('settings.askBeforeBusyTaskHint')}
+            checked={config.askBeforeBusyTask}
+            onChange={() => { actions.setAskBeforeBusyTask(!config.askBeforeBusyTask) }} />
+        </div>}
 
         {!(config.voiceMode === 'sts' && config.stsProvider === 'openai-live') && (
           <div className={css.field}>

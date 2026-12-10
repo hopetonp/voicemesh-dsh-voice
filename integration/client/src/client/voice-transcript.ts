@@ -1,6 +1,7 @@
 import type { ConversationNodeDefinition } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { SessionEventLike } from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
+import type { VoicePhaseState } from './state.ts'
 
 /**
  * Payload of the durable transcript row the host half writes.
@@ -17,6 +18,7 @@ interface VoiceTranscriptRow {
   readonly streamId: string
   readonly phase: 'start' | 'update' | 'final'
   readonly interrupted?: boolean
+  readonly taskRequestId?: string
 }
 
 /**
@@ -43,16 +45,28 @@ function transcriptRow(event: SessionEventLike): VoiceTranscriptRow | undefined 
   if (role !== 'user' && role !== 'assistant') return undefined
   if (typeof text !== 'string' || typeof conversationId !== 'string' || typeof streamId !== 'string') return undefined
   if (phase !== 'start' && phase !== 'update' && phase !== 'final') return undefined
-  return { role, text, conversationId, streamId, phase, ...(row.interrupted === true ? { interrupted: true } : {}) }
+  return { role, text, conversationId, streamId, phase,
+    ...(row.interrupted === true ? { interrupted: true } : {}),
+    ...(typeof row.taskRequestId === 'string' ? { taskRequestId: row.taskRequestId } : {}) }
 }
 
 interface VoiceTranscriptNode {
   readonly role: 'user' | 'assistant'
   readonly text: string
+  readonly streamId: string
   readonly seq: number
   readonly time: number
   readonly phase: 'start' | 'update' | 'final'
   readonly interrupted?: boolean
+  readonly taskRequestId?: string
+}
+
+/** The expanded panel owns live captions until their explicit completion event. */
+export function showVoiceTranscriptInHistory(row: Pick<VoiceTranscriptNode, 'phase' | 'streamId'>,
+  voice: Pick<VoicePhaseState, 'callPanelMinimized' | 'callCaption'>, callPanel: boolean): boolean {
+  if (!callPanel || voice.callPanelMinimized === true) return true
+  if (row.phase !== 'final') return false
+  return voice.callCaption?.id !== row.streamId || voice.callCaption.finalized
 }
 
 declare module '@deepseek-ai/dsh-client-ui-chat/client' {
@@ -63,38 +77,45 @@ declare module '@deepseek-ai/dsh-client-ui-chat/client' {
 }
 
 /** Durable STS transcript contribution to the Chat target. */
-export const voiceTranscriptDefinition: ConversationNodeDefinition<VoiceTranscriptNode> = {
-  kind: 'voice-sts-transcript',
-  target: 'chat',
-  match: (event) => {
-    const row = transcriptRow(event)
-    return row === undefined ? null : { id: `${row.conversationId}:${row.streamId}`, role: 'update' }
-  },
-  start: (_context, match) => {
-    const row = transcriptRow(match.event)
-    if (row === undefined) throw new Error('voice transcript requires voice/sts/transcript')
-    return {
-      role: row.role, text: row.text, seq: match.event.seq, time: match.event.time, phase: row.phase,
-      ...(row.interrupted === true ? { interrupted: true } : {}),
-    }
-  },
-  update: (_context, match) => {
-    const row = transcriptRow(match.event)
-    if (row === undefined) throw new Error('voice transcript update requires voice/sts/transcript')
-    return {
-      role: row.role, text: row.text, seq: match.event.seq, time: match.event.time, phase: row.phase,
-      ...(row.interrupted === true ? { interrupted: true } : {}),
-    }
-  },
-  buildViewNode: (context) => {
-    const event = context.matches.at(-1)?.event
-    const row = event === undefined ? undefined : transcriptRow(event)
-    if (event === undefined || row === undefined) return null
-    const first = context.matches[0]?.event ?? event
-    return {
-      key: context.key, id: context.id, target: 'chat', kind: 'voice-transcript',
-      anchorSeq: first.seq, location: { kind: 'session' }, visibility: 'visible',
-      data: { ...row, seq: first.seq, time: first.time },
-    }
-  },
+export function createVoiceTranscriptDefinition(): ConversationNodeDefinition<VoiceTranscriptNode> {
+  return {
+    kind: 'voice-sts-transcript',
+    target: 'chat',
+    match: (event) => {
+      const row = transcriptRow(event)
+      return row === undefined ? null : { id: `${row.conversationId}:${row.streamId}`, role: 'update' }
+    },
+    start: (_context, match) => {
+      const row = transcriptRow(match.event)
+      if (row === undefined) throw new Error('voice transcript requires voice/sts/transcript')
+      return {
+        role: row.role, text: row.text, streamId: row.streamId,
+        seq: match.event.seq, time: match.event.time, phase: row.phase,
+        ...(row.interrupted === true ? { interrupted: true } : {}),
+        ...(row.taskRequestId === undefined ? {} : { taskRequestId: row.taskRequestId }),
+      }
+    },
+    update: (_context, match) => {
+      const row = transcriptRow(match.event)
+      if (row === undefined) throw new Error('voice transcript update requires voice/sts/transcript')
+      return {
+        role: row.role, text: row.text, streamId: row.streamId,
+        seq: match.event.seq, time: match.event.time, phase: row.phase,
+        ...(row.interrupted === true ? { interrupted: true } : {}),
+        ...(row.taskRequestId === undefined ? {} : { taskRequestId: row.taskRequestId }),
+      }
+    },
+    buildViewNode: (context) => {
+      const event = context.matches.at(-1)?.event
+      const row = event === undefined ? undefined : transcriptRow(event)
+      if (event === undefined || row === undefined) return null
+      if (row.taskRequestId !== undefined) return null
+      const first = context.matches[0]?.event ?? event
+      return {
+        key: context.key, id: context.id, target: 'chat', kind: 'voice-transcript',
+        anchorSeq: first.seq, location: { kind: 'session' }, visibility: 'visible',
+        data: { ...row, seq: first.seq, time: first.time },
+      }
+    },
+  }
 }

@@ -35,6 +35,7 @@ async function linkBuildDependencies(source, target) {
     if (entry.name.startsWith('@')) {
       await mkdir(targetEntry, { recursive: true });
       for (const nested of await readdir(sourceEntry, { withFileTypes: true })) {
+        if (entry.name === '@voicemesh' && nested.name === 'composer') continue;
         await symlink(await realpath(join(sourceEntry, nested.name)), join(targetEntry, nested.name));
       }
     } else {
@@ -144,6 +145,10 @@ async function writeBundledDependencyLicenses(outputFile, roots, dependencyRoots
 // Composer always resolves to the current compiled VoiceMesh source.
 await stageWrapperSource(clientSource, clientBuild, join(harness, 'packages/client/voice-client/node_modules'), 'package.json');
 await stageWrapperSource(hostSource, hostBuild, join(harness, 'packages/host/voice-host/node_modules'), 'development-package.json');
+// rc5's client bundler resolves the package manifest from the scoped package
+// directory containing the staged wrapper rather than its staging root.
+await mkdir(join(clientBuild, '@deepseek-ai', 'dsh-voice-client'), { recursive: true });
+await cp(join(clientBuild, 'package.json'), join(clientBuild, '@deepseek-ai', 'dsh-voice-client', 'package.json'));
 await writeFile(join(clientBuild, 'tsconfig.json'), JSON.stringify({
   extends: join(harness, 'tsconfig.base.client.json'),
   compilerOptions: {
@@ -322,7 +327,7 @@ const packaged = {
   name: manifest.name, version: manifest.version, ...(publicRelease ? { publishConfig: { access: 'public' } } : { private: true }), type: 'module',
   description: manifest.description, icon: manifest.icon, author: manifest.author, repository: manifest.repository,
   license: manifest.license, homepage: manifest.homepage, bugs: manifest.bugs,
-  engines: manifest.engines, files: ['icon.svg', 'lib', 'locale', 'cordis.patch.yml', 'provenance.json', 'README.md', 'LICENSE', 'LICENSE-COMPOSER', 'NOTICE', 'THIRD_PARTY_LICENSES'],
+  engines: manifest.engines, files: ['icon.svg', 'lib', 'locale', 'cordis.patch.yml', 'provenance.json', 'README.md', 'PLUGIN_DETAILS.md', 'LICENSE', 'LICENSE-COMPOSER', 'NOTICE', 'THIRD_PARTY_LICENSES'],
   exports: { '.': './lib/index.js', './host': './lib/host.js', './client': './lib/client.js', './locale/*.json': './locale/*.json', './host/locale/*.json': './locale/host/*.json', './package.json': './package.json' },
   dsh: { bundle: { patch: './cordis.patch.yml' }, client: clientDsh },
   dependencies: Object.fromEntries(components.map(([name]) => [name, manifest.version])),
@@ -336,6 +341,7 @@ await cp(join(root, 'LICENSE'), join(output, 'LICENSE'));
 await cp(join(root, 'LICENSE-COMPOSER'), join(output, 'LICENSE-COMPOSER'));
 await cp(join(root, 'NOTICE'), join(output, 'NOTICE'));
 await cp(join(root, 'README.md'), join(output, 'README.md'));
+await cp(join(root, 'PLUGIN_DETAILS.md'), join(output, 'PLUGIN_DETAILS.md'));
 await writeFile(join(output, 'cordis.patch.yml'), `- insert:
     - id: voice-host
       name: '@voicemesh/dsh-voice/host'

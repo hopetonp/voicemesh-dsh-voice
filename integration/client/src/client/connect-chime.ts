@@ -10,9 +10,9 @@ export type VoiceTone = 'connected' | 'disconnected' | 'standby'
  * @returns PCM16 notes with smooth envelopes.
  */
 export function connectChime(tone: VoiceTone = 'connected', sampleRate = 16000): readonly Uint8Array[] {
-  if (tone === 'standby') return [beep(392, sampleRate, 0.16, 0.09)]
+  if (tone === 'standby') return [beep(196, sampleRate, 0.20, 0.07)]
   if (tone === 'connected') return [startChime(sampleRate)]
-  return [659.25, 523.25].map(pitch => beep(pitch, sampleRate, 0.10, 0.12))
+  return [329.63, 261.63].map(pitch => beep(pitch, sampleRate, 0.10, 0.12))
 }
 
 /** A short PCM16 sine beep for the connect chime (L16 mono 16 kHz). */
@@ -41,18 +41,17 @@ function beep(freq: number, sampleRate: number, seconds: number, amplitude = 0.5
 function startChime(sampleRate: number): Uint8Array {
   const out = new Uint8Array(Math.round(sampleRate * 0.62) * 2)
   const data = new DataView(out.buffer)
-  const notes = [[0, 392, 0.25], [0.12, 587.33, 0.30], [0.22, 783.99, 0.34]] as const
+  const notes = [[0, 196, 0.25], [0.12, 293.66, 0.30], [0.22, 392, 0.34]] as const
   for (let i = 0; i < out.length / 2; i++) {
     const t = i / sampleRate
     let value = 0
     for (const [start, frequency, duration] of notes) {
       const x = t - start
       if (x < 0 || x >= duration) continue
-      const attack = Math.sin(Math.min(1, x / 0.024) * Math.PI / 2) ** 2
+      const attack = Math.sin(Math.min(1, x / 0.040) * Math.PI / 2) ** 2
       const release = Math.sin(Math.min(1, (duration - x) / 0.09) * Math.PI / 2) ** 2
       const envelope = attack * release * Math.exp(-x * 7)
-      value += 0.105 * envelope * (Math.sin(2 * Math.PI * frequency * x)
-        + 0.045 * Math.exp(-x * 10) * Math.sin(4 * Math.PI * frequency * x))
+      value += 0.105 * envelope * Math.sin(2 * Math.PI * frequency * x)
     }
     data.setInt16(i * 2, Math.round(value * 32767), true)
   }

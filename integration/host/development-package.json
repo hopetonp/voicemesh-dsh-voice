@@ -49,6 +49,7 @@
     "@types/ws": "^8.18.1",
     "@deepseek-ai/dsh-client-connection": "workspace:^",
     "@deepseek-ai/dsh-agent": "workspace:^",
+    "@deepseek-ai/dsh-subagent": "workspace:^",
     "@deepseek-ai/dsh-api-session-controller": "workspace:^"
   },
   "files": [

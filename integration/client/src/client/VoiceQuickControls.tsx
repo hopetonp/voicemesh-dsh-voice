@@ -4,7 +4,7 @@
  *
  * The orb owns turning voice on and off. These are the three things worth
  * reaching mid-session without hovering: how long the voice has been live (or
- * the words "Standing by" while it is parked, "Resuming..." while a parked
+ * the words "Standing by" while it is parked, "Reconnecting..." while a parked
  * session comes back, or "Connecting..." while a fresh one opens), a manual
  * pause (the manual pause
  * that the inactivity deadline otherwise performs on its own), and microphone
@@ -120,6 +120,7 @@ export function VoiceQuickControls(props: VoiceQuickControlsProps) {
     if (error === null) return
     copy(error)
   }
+  if (config.voiceUi === 'call-panel') return null
   return <span className={css.cluster}>
     {notice === null ? null : <span className={css.notice} role="status" title={notice}>
       <span className={css.noticeText}>{notice}</span>

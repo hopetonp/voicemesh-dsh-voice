@@ -99,3 +99,25 @@ test('an assistant response clears queued input grouping before persistence drai
 
   assert.deepEqual(written.map(({ data }) => data.streamId), ['item-before', 'item-after'])
 })
+
+test('a coding task links to its spoken turn without comparing transcript text', async () => {
+  const { StsRecording } = await import('../src/sts-recording.ts')
+  const events: SessionEvent[] = []
+  const session = { id: 'submitted-speech', ownEvents: () => events } as unknown as Session
+  const recording = new StsRecording('conversation' as never, session, undefined, async () => true,
+    undefined, (_session, type, data) => {
+      events.push({ type, data, seq: events.length, time: Date.now() } as SessionEvent)
+    })
+  const signal = new AbortController().signal
+
+  await recording.recordTranscript('user', 'find package.json', signal, 'first', 'final')
+  await recording.recordTranscript('assistant', 'What else?', signal, 'reply', 'final')
+  await recording.recordTranscript('user', 'find package.json', signal, 'second', 'update')
+  await recording.linkTaskMessage('voice:request-2', signal)
+  await recording.recordTranscript('user', 'find package.json', signal, 'second', 'final')
+
+  assert.deepEqual(events.map(event => (event.data as { taskRequestId?: string }).taskRequestId),
+    [undefined, undefined, undefined, 'voice:request-2', 'voice:request-2'])
+  assert.deepEqual(events.map(event => (event.data as { streamId: string }).streamId),
+    ['first', 'reply', 'second', 'second', 'second'])
+})
