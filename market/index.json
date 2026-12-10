@@ -26,10 +26,17 @@
         ]
       },
       "dist-tags": {
-        "latest": "0.1.0-beta.17",
-        "beta": "0.1.0-beta.17"
+        "latest": "0.1.0-beta.18",
+        "beta": "0.1.0-beta.18"
       },
       "versions": [
+        {
+          "version": "0.1.0-beta.18",
+          "publishTimestamp": 1796918935,
+          "source": {
+            "type": "npm"
+          }
+        },
         {
           "version": "0.1.0-beta.17",
           "publishTimestamp": 1796917432,
