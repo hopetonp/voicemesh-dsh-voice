@@ -7,6 +7,9 @@
   "exports": {
     "./worker": "./worker.mjs"
   },
+  "dshVoice": {
+    "capabilities": ["stt", "tts", "kws"]
+  },
   "dependencies": {
     "vosk-koffi": "1.1.1",
     "sherpa-onnx-node": "1.13.8"
