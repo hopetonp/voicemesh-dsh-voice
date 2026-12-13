@@ -42,6 +42,25 @@ export function createVoiceControls(select: () => VoiceAdapter) {
   }
   return {
     start: (sessionId: SessionId): Promise<void> => run(sessionId, false),
+    /** Test normal startup without replacing or stopping another voice call. */
+    testStart: async (sessionId: SessionId, verify?: (signal: AbortSignal) => Promise<boolean | 'no-tool' | 'no-audio'>): Promise<boolean | 'busy' | 'no-tool' | 'no-audio'> => {
+      if (owner !== undefined) return 'busy'
+      const pending = run(sessionId, false)
+      const testGeneration = generation
+      const abort = new AbortController()
+      const timeout = setTimeout(() => { abort.abort() }, 120_000)
+      const cancelled = new Promise<false>(resolve => { abort.signal.addEventListener('abort', () => { resolve(false) }, { once: true }) })
+      try {
+        const ready = await Promise.race([pending.then(() => true), cancelled])
+        if (!ready || generation !== testGeneration) return false
+        const verified = verify === undefined ? true : await verify(abort.signal)
+        return generation === testGeneration ? verified : false
+      } finally {
+        clearTimeout(timeout)
+        abort.abort()
+        if (generation === testGeneration) await stop()
+      }
+    },
     readBackOutput: (sessionId: SessionId): Promise<void> => run(sessionId, true),
     /** Park the active mode; a mode that never started has nothing to park. */
     standby: (): void => { owner?.standby() },

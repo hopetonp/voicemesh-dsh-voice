@@ -4,6 +4,12 @@
 
 - Prepare the public Harness integration repository and bundled-Composer distribution workflow.
 
+## 0.1.0-beta.19
+
+- Restore live STS voice startup with Desktop 0.3.0-rc.1 authentication and Session records.
+- Test normal voice startup and use a spoken one-time code to check actual tool execution and completed playback.
+- Keep existing voice calls intact during diagnostics and handle cancelled transcript cleanup.
+
 ## 0.1.0-beta.18
 
 - Apply saved voice interface defaults consistently to the settings editor, panel, orb, and transcript history.

@@ -20,6 +20,8 @@ import { WebSocketServer, WebSocket } from 'ws'
 import { z } from 'zod'
 import { StsAudioStore } from './sts-audio-store.ts'
 import { StsRecording, type StsConversationId } from './sts-recording.ts'
+import { closeLiveAfterAbort } from './sts-close.ts'
+import { voiceUpgradeRejection } from './voice-upgrade-auth.ts'
 import { transcriptRowOf, voiceSessionEvents } from './voice-session-events.ts'
 import type { StsWebRtcCall } from '@voicemesh/composer/server'
 import { openStsChannel, type StsChannel, type StsChannelSettings } from '@voicemesh/composer/server'
@@ -727,7 +729,8 @@ export function mountStsLive(ctx: Context, config: StsLiveConfig): void {
       browser.terminate()
       await channel?.close()
       await contextUpdates?.close()
-      await live?.close()
+      const liveOwner = live
+      if (liveOwner !== undefined) await closeLiveAfterAbort(() => liveOwner.close(), lifetime.signal)
       for (const call of rtcCalls) {
         if (call === rtcCall && channel?.finalization.confirmed) continue
         try { await call.close() }
@@ -739,13 +742,16 @@ export function mountStsLive(ctx: Context, config: StsLiveConfig): void {
   }
   ctx.effect(() => ctx.webServer.registerUpgrade({
     path: config.path,
-    handler(req, socket, head) {
-      const rejection = ctx.connection.requestRejection(req)
+    ...{ auth: 'required' as const },
+    handler(req, socket, head, peer?: { principal: { kind: string } }) {
+      const legacy = typeof ctx.connection.requestRejection === 'function'
+        ? () => ctx.connection.requestRejection(req) : undefined
+      const rejection = voiceUpgradeRejection(peer, legacy)
       if (rejection !== undefined) { socket.end(`HTTP/1.1 ${rejection} Rejected\r\nConnection: close\r\n\r\n`); return }
       server.handleUpgrade(req, socket, head, (browser) => {
         const run = serve(browser)
         runs.add(run)
-        void run.finally(() => { runs.delete(run) })
+        void run.then(() => { runs.delete(run) }, () => { runs.delete(run); console.warn('Voice session cleanup failed') })
       })
     },
   }), 'voice-host: authenticated live STS')

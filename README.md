@@ -12,18 +12,18 @@ In DeepSeek Harness, enable **Experimental plugins → Custom plugin markets**. 
 https://raw.githubusercontent.com/hopetonp/voicemesh-dsh-voice/main/market/index.json
 ```
 
-Open the VoiceMesh card to install beta.18.
+Open the VoiceMesh card to install beta.19.
 
 ### In the app (Web or Desktop)
 
-Open **Plugins → Add plugin** in DeepSeek Harness, enter `@voicemesh/dsh-voice@0.1.0-beta.18`, and install it. Restart DeepSeek Harness, then enable **Voice Conversation by Hopeton** in **Plugins** and open its settings editor. Registry installs show newer versions under **Versions**; select **Show prereleases** for beta updates.
+Open **Plugins → Add plugin** in DeepSeek Harness, enter `@voicemesh/dsh-voice@0.1.0-beta.19`, and install it. Restart DeepSeek Harness, then enable **Voice Conversation by Hopeton** in **Plugins** and open its settings editor. Registry installs show newer versions under **Versions**; select **Show prereleases** for beta updates.
 
 ### Optional terminal setup for Web
 
 If you manage the Web profile from a terminal, install the same package with:
 
 ```sh
-dsh plugin --profile web add @voicemesh/dsh-voice@0.1.0-beta.18
+dsh plugin --profile web add @voicemesh/dsh-voice@0.1.0-beta.19
 ```
 
 Restart the Web profile after installing or updating the plugin.
@@ -34,10 +34,10 @@ In DeepSeek Harness, open **Plugins → Add plugin** and paste either the reposi
 
 ```text
 https://github.com/hopetonp/voicemesh-dsh-voice
-https://github.com/hopetonp/voicemesh-dsh-voice/releases/download/v0.1.0-beta.18/voicemesh-dsh-voice-0.1.0-beta.18.tgz
+https://github.com/hopetonp/voicemesh-dsh-voice/releases/download/v0.1.0-beta.19/voicemesh-dsh-voice-0.1.0-beta.19.tgz
 ```
 
-The GitHub and npm installation commands above target beta.18.
+The GitHub and npm installation commands above target beta.19.
 
 Install it, restart Harness, then enable **Voice Conversation by Hopeton** in **Plugins**.
 
@@ -54,6 +54,10 @@ The editor has **General**, **Voice provider**, and **Conversation** areas. Choo
 For DeepSeek pipeline synthesis, choose DeepSeek, then select Stella or Tide. It uses the Harness DeepSeek API-key reference from `llm-deepseek.apiKeyEnv` (default `DEEPSEEK_API_KEY`). Save the optional dedicated TTS key only to override that reference; removing the override returns to the Harness key. DeepSeek account sign-in alone does not provide an API key for TTS.
 
 Realtime model choices come from VoiceMesh Composer's provider catalog for the saved key.
+
+The STS connection test starts and closes a normal voice call for the open chat. The audio-and-tools test asks you to speak a one-time code and checks for a real tool result and completed speech playback; it requires a microphone, an unmuted voice speaker, and provider access. Both tests leave an existing voice call alone.
+
+The live STS route supports the legacy Harness connection authentication API and the owner-authenticated upgrade API in Desktop 0.3.0-rc.1. Other pipeline and preview routes still use the legacy API and have not been verified with 0.3.0-rc.1.
 
 In **Conversation**, enable **Plain-language summaries** to have coding results explained in everyday language. The preference applies to pipeline and live voice and is off by default.
 

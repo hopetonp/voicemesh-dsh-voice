@@ -277,7 +277,7 @@ for (const [name, relative] of components) {
     ...(original.dsh ? { dsh: original.dsh } : {}),
     peerDependencies: {
       ...peers,
-      ...(name.endsWith('-host') ? { '@deepseek-ai/dsh-session': '0.2.1-rc.5' } : {}),
+      ...(name.endsWith('-host') ? { '@deepseek-ai/dsh-session': '0.2.1-rc.5 || 0.3.0-rc.1' } : {}),
     },
     peerDependenciesMeta: Object.fromEntries(Object.keys(peers).filter(name => name !== '@deepseek-ai/dsh-session').map(name => [name, { optional: true }])),
   };

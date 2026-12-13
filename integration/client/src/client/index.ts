@@ -51,6 +51,7 @@ import { createStsController } from './sts-controller.ts'
 import type { StsFailure } from '@voicemesh/composer/browser'
 import { createVoiceLifecycle } from './voice-lifecycle.ts'
 import { createVoiceControls } from './voice-controls.ts'
+import { observeVoiceDiagnostic } from './sts-diagnostic.ts'
 import { createStatusSounds } from './status-sounds.ts'
 
 export { MicDock } from './MicDock.tsx'
@@ -489,17 +490,16 @@ export function apply(ctx: ClientContext): void {
       actions: config.actions,
       saveCredential: (slot, value) => credentialRequest('save', slot, value),
       probe: () => controller.probe(),
-      probeSts: async (protocol = false) => {
-        const c = cfg()
-        const selected = resolveStsSettings(c)
-        const connection = ctx.get('connection') as ConnectionHandle | undefined
-        if (connection === undefined) return false
-        const result = await connection.rpc.call('/api', 'voice-sts/probe', {
-          provider: selected.provider, model: selected.model, voice: selected.voice,
-          silenceSec: c.stsSilenceSec, thinking: c.stsThinking, protocol,
-        })
-        return result.ok && typeof result.value === 'object' && result.value !== null
-          && 'ready' in result.value && result.value.ready === true
+      probeSts: async (protocol = false, challenge) => {
+        const selectedSession = Object.values(ctx.sessions.list.getSnapshot().byId)
+          .find(session => (session.retainedBy.mainView ?? 0) > 0 && !session.blank)?.id
+        if (selectedSession === undefined) return 'no-session'
+        if (!protocol) return controls.testStart(selectedSession)
+        if (cfg().speakerMuted) return 'muted'
+        const source = ctx.sessions.binding(selectedSession)?.eventSource
+        if (source === undefined || challenge === undefined) return false
+        const verify = observeVoiceDiagnostic(source, voice, challenge)
+        return controls.testStart(selectedSession, verify)
       },
       listPipelineModels: async (provider, kind, signal) => {
         const connection = ctx.get('connection') as ConnectionHandle | undefined

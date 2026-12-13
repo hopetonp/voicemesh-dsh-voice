@@ -32,8 +32,8 @@ export interface VoiceSettingsInjected extends VoiceCatalogActions {
   /** Save a write-only key on the host; the promise settles after durable storage. */
   saveCredential: (slot: VoiceCredentialSlot, value: string) => Promise<void>
   actions: BakedVoiceConfigActions
-  /** Verify Grok accepts the configured STS session settings. */
-  probeSts: (protocol?: boolean) => Promise<boolean>
+  /** Test normal voice startup or the separate synthetic protocol exchange. */
+  probeSts: (protocol?: boolean, challenge?: string) => Promise<boolean | 'no-session' | 'busy' | 'muted' | 'no-tool' | 'no-audio'>
   /** Discover key-accessible OpenAI recognition or synthesis models. */
   listPipelineModels?: (provider: 'openai' | 'gemini', kind: 'stt' | 'tts', signal: AbortSignal) => Promise<string[]>
   /** Discover installed native speech models. */
@@ -292,8 +292,9 @@ export function VoiceSettings({
     return () => { request.abort() }
   }, [selectedSts.provider, selectedSts.credential, modelsRefresh, listStsModels, actions])
   const [stsBusy, setStsBusy] = useState(false)
-  const [stsResult, setStsResult] = useState<boolean | null>(null)
+  const [stsResult, setStsResult] = useState<boolean | 'no-session' | 'busy' | 'muted' | 'no-tool' | 'no-audio' | null>(null)
   const [stsProtocol, setStsProtocol] = useState(false)
+  const [stsChallenge, setStsChallenge] = useState<string | null>(null)
   const stsRevision = useRef(0)
   useEffect(() => {
     stsRevision.current += 1
@@ -304,11 +305,13 @@ export function VoiceSettings({
   useEffect(() => { setStsCredentialInput('') }, [selectedSts.provider, selectedSts.credential])
   const testSts = async (protocol = false): Promise<void> => {
     setStsProtocol(protocol)
+    const challenge = protocol ? String(crypto.getRandomValues(new Uint32Array(1))[0]! % 900000 + 100000) : undefined
+    setStsChallenge(challenge ?? null)
     setStsBusy(true)
     setStsResult(null)
     const revision = stsRevision.current
     try {
-      const ready = await probeSts(protocol)
+      const ready = await probeSts(protocol, challenge)
       if (revision === stsRevision.current) setStsResult(ready)
     } catch {
       if (revision === stsRevision.current) setStsResult(false)
@@ -679,7 +682,8 @@ export function VoiceSettings({
               onClick={() => { void testSts() }}>{stsBusy ? t('conv.checking') : t('sts.test')}</Button>
             <Button variant="outline" size="sm" disabled={stsBusy || selectedSts.credential === '' || stsCredentialInput.trim() !== ''}
               onClick={() => { void testSts(true) }}>{t('sts.protocolTest')}</Button>
-            {stsResult !== null && <span className={css.hint}>{stsResult ? (stsProtocol ? t('sts.protocolReady') : t('sts.ready')) : t('sts.failed')}</span>}
+            {stsBusy && stsProtocol && stsChallenge !== null && <span role="status" className={css.hint}>{t('sts.protocolSay').replaceAll('{code}', stsChallenge)}</span>}
+            {stsResult !== null && <span role="status" className={`${css.hint} ${stsResult === true ? css.resultOk : css.resultFail}`}>{stsResult === true ? (stsProtocol ? t('sts.protocolReady') : t('sts.ready')) : stsResult === 'no-session' ? t('sts.testNoSession') : stsResult === 'busy' ? t('sts.testBusy') : stsResult === 'muted' ? t('sts.testMuted') : stsResult === 'no-tool' ? t('sts.testNoTool') : stsResult === 'no-audio' ? t('sts.testNoAudio') : t('sts.failed')}</span>}
           </div>
         </> : <>
           <VoiceCard t={t} title={t('settings.recognitionTitle')}

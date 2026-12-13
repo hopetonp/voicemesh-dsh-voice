@@ -1,7 +1,8 @@
 /** Realtime history kept in plugin storage: speech transcripts, provider events, and audio bytes in verified immutable storage. */
 import { brandString, type Branded } from '@deepseek-ai/dsh-brand'
 import { z } from 'zod'
-import { appendPluginRecord, type Session } from '@deepseek-ai/dsh-session'
+import type { Session } from '@deepseek-ai/dsh-session'
+import { appendPluginRecord } from './session-plugin-record.ts'
 import type { StsAudioRef, StsAudioStore } from './sts-audio-store.ts'
 import { stsAudioRefSchema } from './sts-audio-store.ts'
 import { appendVoiceEvent, TRANSCRIPT_RECORD, type VoiceTranscript } from './voice-session-events.ts'
