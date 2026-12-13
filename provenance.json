@@ -7,7 +7,7 @@
   {
     "name": "@deepseek-ai/dsh-voice-host",
     "sourceVersion": "0.1.2-alpha.4",
-    "hostSha256": "8d60324bc4a6b305c3a789811249cea2fd1fb380d4105576cebbf9f5184a2a7b"
+    "hostSha256": "6c0603cba9ae2e69cdb0bc28b1ac528f5a2f6a282d46e124b3305a8991c3d12a"
   },
   {
     "name": "@deepseek-ai/dsh-voice-client",
