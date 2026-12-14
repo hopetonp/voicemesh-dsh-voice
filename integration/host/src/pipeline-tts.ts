@@ -6,6 +6,7 @@ import type {} from '@deepseek-ai/dsh-client-connection'
 import { SpeechTextQueue, buildSynthesizer, type WebSocketConnect } from '@voicemesh/composer'
 import { WebSocketServer, WebSocket } from 'ws'
 import { z } from 'zod'
+import { voiceUpgradeRejection } from './voice-upgrade-auth.ts'
 
 const startSchema = z.strictObject({ type: z.literal('start'), engine: z.enum(['deepgram', 'grok', 'fish']), voice: z.string().min(1).max(128) })
 const textSchema = z.strictObject({ type: z.literal('text'), text: z.string().min(1).max(32000) })
@@ -13,8 +14,12 @@ const textSchema = z.strictObject({ type: z.literal('text'), text: z.string().mi
 /** Mount one authenticated, cancellable synthesis socket per spoken response. */
 export function mountPipelineTts(ctx: Context, path: string, connect: WebSocketConnect, maxBytes: number, timeoutMs: number, deepgramRef = 'DEEPGRAM_API_KEY'): void {
   const server = new WebSocketServer({ noServer: true, maxPayload: maxBytes })
-  ctx.effect(() => ctx.webServer.registerUpgrade({ path, handler(req, socket, head) {
-    const rejection = ctx.connection.requestRejection(req)
+  ctx.effect(() => ctx.webServer.registerUpgrade({ path,
+    ...{ auth: 'required' as const },
+    handler(req, socket, head, peer?: { principal: { kind: string } }) {
+    const legacy = typeof ctx.connection.requestRejection === 'function'
+      ? () => ctx.connection.requestRejection(req) : undefined
+    const rejection = voiceUpgradeRejection(peer, legacy)
     if (rejection !== undefined) { socket.end(`HTTP/1.1 ${rejection} Rejected\r\nConnection: close\r\n\r\n`); return }
     server.handleUpgrade(req, socket, head, (browser) => {
       const queue = new SpeechTextQueue()

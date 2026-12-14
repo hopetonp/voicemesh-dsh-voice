@@ -26,7 +26,9 @@ import { createVoiceWakeChannel, shouldListen, type VoiceWakeChannel } from './w
 import { hostWebSocketUrl } from './host-address.ts'
 import { buildVoiceLoop, type VoiceLoopOptions, type VoiceLoop, type VoiceLoopHost, type VoiceProgressUpdate, type SttStreamHandle, type TranscriptEcho, type VoiceAckDecision } from './loop.ts'
 import type { VoicePhase, VoiceRuntimeStore } from './state.ts'
-import { pipelineModel, type VoiceConfig } from './config.ts'
+import { pipelineModel, pipelineVoice, TTS_ENGINES, type VoiceConfig } from './config.ts'
+import { pipelineIdentity } from './voice-identity.ts'
+import { voiceDisplayName } from './voice-catalog.ts'
 
 import { spokenResponseInstructions } from '@dsh-voice/harness-policy'
 import { plainLanguageInstruction } from './plain-language.ts'
@@ -275,6 +277,11 @@ export function buildDshTransport(
       currentConversation?.model.cancelPreparation()
       const id = randomUUID()
       currentConversation = { sessionId, id, model: new PipelineConversation({
+        voiceIdentity: () => {
+          const config = deps.getConfig()
+          const provider = TTS_ENGINES.find(engine => engine.id === config.ttsEngine)?.label ?? config.ttsEngine
+          return pipelineIdentity(provider, voiceDisplayName(pipelineVoice(config)))
+        },
         contextTurns: () => deps.getConfig().pipelineContextTurns,
         endConversationEnabled: () => deps.getConfig().endConversationEnabled,
         toolRounds: () => deps.getConfig().pipelineToolRounds,

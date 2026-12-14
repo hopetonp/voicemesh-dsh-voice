@@ -171,6 +171,7 @@ const configure = clientBundle('@deepseek-ai/dsh-voice-client', ['lib/types/inde
 
 export default (options) => configure(options).map(config => ({
   ...config,
+  define: { ...config.define, __VOICEMESH_PACKAGE_VERSION__: ${JSON.stringify(JSON.stringify(manifest.version))} },
   outputOptions: { ...config.outputOptions, codeSplitting: false },
 }));
 `);
@@ -221,6 +222,7 @@ for (const [name, relative] of components) {
       config: false, entry: { index: join(source, 'lib/index.js') },
       outDir: join(target, 'lib'), format: ['esm'], platform: 'node', target: 'es2024',
       fixedExtension: false, dts: false, clean: false, sourcemap: false,
+      define: { __VOICEMESH_PACKAGE_VERSION__: JSON.stringify(manifest.version) },
       // A profile installs this archive outside the Harness runtime tree, so Node cannot
       // resolve Harness workspace packages from the nested host package. Bundle those
       // implementation helpers, but keep Session external so plugin records use the
