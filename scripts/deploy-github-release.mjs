@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -17,6 +18,7 @@ const directory = join(root, '.release', 'assets', tag);
 const archive = join(directory, assetName);
 const checksumFile = join(directory, 'SHA256SUMS');
 const sourceFile = join(directory, 'SOURCE_COMMIT');
+const notesFile = join(root, 'docs', 'release-notes', `${tag}.md`);
 
 function command(binary, args, options = {}) {
   return execFileSync(binary, args, { cwd: root, encoding: 'utf8', ...options })?.trim() ?? '';
@@ -42,7 +44,8 @@ try {
   command('gh', ['release', 'view', tag]);
 } catch {
   command('gh', ['release', 'create', tag, '--verify-tag', ...(version.includes('-') ? ['--prerelease'] : []),
-    '--title', `DeepSeek Harness Two-Way Voice by Hopeton ${tag}`, '--notes', 'Install the attached plugin archive through DeepSeek Harness Plugins → Add plugin.']);
+    '--title', `DeepSeek Harness Two-Way Voice by Hopeton ${tag}`,
+    ...(existsSync(notesFile) ? ['--notes-file', notesFile] : ['--notes', 'Install the attached plugin archive through DeepSeek Harness Plugins → Add plugin.'])]);
 }
 command('gh', ['release', 'upload', tag, archive, checksumFile, '--clobber'], { stdio: 'inherit' });
 

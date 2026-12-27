@@ -12,6 +12,12 @@ import { readVoiceCredential, credentialedVoiceRequest, voiceCredentialOperation
 import { registerVoiceRpc } from './voice-rpc.ts'
 import { mountConversationalProxy } from './conversational-proxy.ts'
 import { LocalVoice } from './local-voice.ts'
+import { createLocalWakeBackend } from './wake-local.ts'
+import { createNativeSpotterFactory } from './wake-native.ts'
+import { attachWakeSocket, createWakeChannelHandler } from './wake-channel.ts'
+import { createWakeSpotter as createWakeSpotterModule } from '@voicemesh/composer/wake'
+import { resolveWakeReadinessRequest } from './wake-readiness.ts'
+import { generateWakeKeywords } from './wake-tokenizer.ts'
 import { mountPipelineTts } from './pipeline-tts.ts'
 /**
  * Host-side voice routes.
@@ -436,7 +442,27 @@ export function apply(ctx: Context, config: Config): void {
         if (endpoint === 'install') return { ok: true, value: installer.install(payload) }
         if (endpoint === 'install-status') return { ok: true, value: installer.status() }
         if (endpoint === 'install-size') return { ok: true, value: await installer.size(payload, signal) }
-        if (endpoint !== 'models') return { ok: false, error: { code: 'voice/local', message: 'Local wake operation is not supported', details: {} } }
+        if (endpoint === 'wake-keywords') {
+          const input = wireZ.object({ modelId: wireZ.string().min(1), phrases: wireZ.array(wireZ.string().min(1)).min(1),
+            boost: wireZ.number().optional(), threshold: wireZ.number().optional() }).strict().parse(payload)
+          const model = (await local.models()).find(candidate => candidate.id === input.modelId && candidate.kind === 'kws')
+          if (model === undefined) throw new Error('The selected wake model is not installed')
+          const outcome = await generateWakeKeywords({ runtimePath, timeoutMs: config.localTimeoutMs ?? 30000 }, {
+            packPath: model.path, phrases: input.phrases,
+            ...(input.boost === undefined ? {} : { boost: input.boost }),
+            ...(input.threshold === undefined ? {} : { threshold: input.threshold }),
+          })
+          if (!outcome.ok) return { ok: false, error: { code: 'voice/local', message: outcome.detail, details: { problem: outcome.problem } } }
+          return { ok: true, value: outcome }
+        }
+        if (endpoint === 'wake-readiness') {
+          const { modelPath, keywordsFile } = resolveWakeReadinessRequest(payload, modelsPath)
+          const backend = createLocalWakeBackend(createNativeSpotterFactory(local), {
+            runtimePath, discovery: async () => ({ models: await local.models() }),
+          })
+          return { ok: true, value: await backend.readiness({ modelPath, keywordsFile }) }
+        }
+        if (endpoint !== 'models') return { ok: false, error: { code: 'voice/local', message: 'Unknown local voice operation', details: {} } }
         const models = await local.models()
         return { ok: true, value: models.map(({ id, name, languages, kind, engine }) => ({ id, name, languages, kind, engine })) }
       } catch (error) { return { ok: false, error: { code: 'voice/local', message: (error as Error).message, details: {} } } }
@@ -1061,6 +1087,51 @@ export function apply(ctx: Context, config: Config): void {
       sttWsServer.close()
     }
   }, `voice-stt: ${config.sttWsPath} WebSocket`)
+
+  const wakePath = '/voice/wake'
+  const wakeServer = new WebSocketServer({ noServer: true })
+  const wakeRoute: WebUpgradeRoute = {
+    path: wakePath,
+    ...{ auth: 'required' as const },
+    handler: async (req: IncomingMessage, socket: Duplex, head: Buffer, peer?: VoicePeer): Promise<void> => {
+      const rejection = localRejection(req, peer)
+      if (rejection !== undefined) { socket.end(`HTTP/1.1 ${rejection} Rejected\r\nConnection: close\r\n\r\n`); return }
+      const modelId = queryParam((req.url ?? '').split('?')[1] ?? '', 'modelId')
+      if (!modelId) { socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n'); return }
+      try {
+        const backend = createLocalWakeBackend(createNativeSpotterFactory(local), {
+          runtimePath, discovery: async () => ({ models: await local.models() }),
+        })
+        const opened = await createWakeSpotterModule(
+          { modelPath: join(modelsPath, modelId), keywordsFile: join(modelsPath, modelId, 'keywords.txt') }, backend)
+        if (!opened.ok) {
+          const reason = opened.readiness.reason ?? 'unavailable'
+          socket.end(`HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(reason)}\r\n\r\n${reason}`)
+          return
+        }
+        wakeServer.handleUpgrade(req, socket, head, ws => {
+          const handler = createWakeChannelHandler({
+            feed: pcm => opened.spotter.feed(pcm),
+            onDetection: give => opened.spotter.onDetect(detection => { give(detection) }),
+            onFailure: give => opened.spotter.onError(give),
+            close: () => opened.spotter.close(),
+          })
+          attachWakeSocket(handler, ws)
+        })
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : 'Wake listener unavailable'
+        socket.end(`HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(reason)}\r\n\r\n${reason}`)
+      }
+    },
+  }
+  ctx.effect(() => {
+    const unregister = ctx.webServer.registerUpgrade(wakeRoute)
+    return async () => {
+      unregister()
+      for (const ws of wakeServer.clients) ws.terminate()
+      wakeServer.close()
+    }
+  }, `voice-host: ${wakePath} WebSocket`)
 }
 
 /** The standalone same-origin voice lab: a plain browser page that drives the

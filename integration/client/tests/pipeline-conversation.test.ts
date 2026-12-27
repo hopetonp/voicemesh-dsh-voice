@@ -7,7 +7,7 @@ function stream(content: string, call?: string): Response {
   return new Response(`data: ${JSON.stringify({ choices: [{ delta, finish_reason: 'stop' }] })}\n\n`, { headers: { 'content-type': 'text/event-stream' } })
 }
 
-for (const content of ['__SILENT__', ' SILENT ', '', '  ']) {
+for (const content of ['__SILENT__', ' SILENT ', 'SILENCE', '**SILENT**', '`__SILENCE__`', '', '  ']) {
   test(`discards speculative ${JSON.stringify(content)} and requests the final answer`, async () => {
     let requests = 0
     const deps: PipelineConversationDeps = {
@@ -38,7 +38,7 @@ test('reuses a valid speculative answer', async () => {
   assert.equal(requests, 1)
 })
 
-test('reuses a speculative tool call', async () => {
+test('discards a speculative tool call', async () => {
   let requests = 0
   const calls: string[] = []
   const deps: PipelineConversationDeps = {
@@ -50,6 +50,6 @@ test('reuses a speculative tool call', async () => {
   const conversation = new PipelineConversation(deps)
   conversation.prepare('hello', async () => {})
   assert.equal(await conversation.run('hello', 'user', () => {}, new AbortController().signal), 'Done.')
-  assert.deepEqual(calls, ['get_last_output'])
+  assert.deepEqual(calls, [])
   assert.equal(requests, 2)
 })

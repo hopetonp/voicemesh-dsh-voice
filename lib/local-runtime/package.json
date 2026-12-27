@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Optional native Vosk and Kokoro inference worker for the DSH voice plugin.",
+  "description": "Optional native recognition, synthesis, and wake worker for the DSH voice plugin.",
   "exports": {
     "./worker": "./worker.mjs"
   },

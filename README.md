@@ -82,6 +82,17 @@ The model and voice lists depend on the selected provider and its current config
 
 VoiceMesh does not download local pipeline speech models automatically. Install a model pack through the setup flow; VoiceMesh selects an installed model or voice when the saved choice is unavailable. A local speech-recognition or synthesis engine does not make the selected conversational model local.
 
+### Windows GPU for local speech (beta.22 and later)
+
+Local Parakeet, Kokoro, and wake detection use CPU unless a compatible Windows x64 CUDA runtime is installed. After installing a local model, run this in PowerShell to download and verify the pinned [sherpa-onnx v1.13.8 CUDA 13 runtime](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.13.8):
+
+```powershell
+$runtime = Join-Path $HOME '.dsh\voice\runtime'
+python (Join-Path $runtime 'scripts\enable_cuda.py') $runtime
+```
+
+The archive does not include NVIDIA's CUDA 13 and cuDNN 9 libraries; those must also be available on the Windows `PATH`. Restart Harness after installation. Parakeet, Kokoro, and wake detection then select CUDA automatically; Vosk remains on CPU. Set `VOICEMESH_LOCAL_PROVIDER=cpu` in the Harness environment to force CPU, or `cuda` to report a missing overlay instead of using CPU.
+
 With **Embedded with orb**, the chat composer shows a voice control for an empty draft and Send while text is present. Live voice status and mute controls stay below the composer, including while Harness voice input is active. Live transcript fragments from one exchange stay in one row per speaker, even when the speakers' fragments interleave. When speech starts a coding task, chat shows the task message once.
 
 In **General**, **Voice panel** is the default voice interface above the composer. It grows with the current transcript by default; turn off **Auto-size voice panel** to keep a fixed height. Its gradient responds to microphone or playback audio. Pipeline speech text appears before playback and brightens as audio plays. With the panel expanded, live speech moves into chat history when the speaker changes or the call ends; with it minimized, speech updates in history as it is spoken. Choose **Embedded with orb** for the compact voice interface.
