@@ -1,13 +1,13 @@
 [
   {
     "name": "@voicemesh/composer",
-    "sourceVersion": "0.2.20",
-    "buildSha256": "bb660aed2935e2424a7cf62d552d368ccc30f028b12fe2689d1e47cc2f81ca23"
+    "sourceVersion": "0.2.25",
+    "buildSha256": "63effbfff391aa26a4d813ce18e3b811f80cc7bc894a38aa68305445bfa86773"
   },
   {
     "name": "@deepseek-ai/dsh-voice-host",
     "sourceVersion": "0.1.2-alpha.4",
-    "hostSha256": "7ae79fe44f1b508ddd462724e04770b3e510a471b2d241fc39a6dbe9dc836c52"
+    "hostSha256": "db92582121406d864e127d66cce425776e9ea23cc7d0556741a2d863cb20d519"
   },
   {
     "name": "@deepseek-ai/dsh-voice-client",
