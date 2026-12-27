@@ -244,7 +244,7 @@ for (const [name, relative] of components) {
     const runtime = join(target, 'lib/local-runtime');
     await mkdir(runtime, { recursive: true });
     for (const entry of ['worker.mjs', 'package.json', 'package-lock.json', 'scripts']) {
-      await cp(join(harness, 'plugins/voice/local-runtime', entry), join(runtime, entry), {
+      await cp(join(root, 'lib/local-runtime', entry), join(runtime, entry), {
         recursive: true,
         filter: source => !source.endsWith('.pyc') && !source.includes('/__pycache__/'),
       });

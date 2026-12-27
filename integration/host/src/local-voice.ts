@@ -4,6 +4,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { z } from 'zod'
 import type { SpeechRecognizer, TurnStreamingRecognizer, RecognizedTurn, SpeechSynthesizer } from '@voicemesh/composer'
+import { prepareLocalProvider } from './local-cuda.ts'
 
 const voiceSchema = z.object({ id: z.string(), name: z.string(), languages: z.array(z.string()), gender: z.string().default(''), region: z.string().default('') })
 const manifestSchema = z.object({
@@ -14,7 +15,14 @@ const manifestSchema = z.object({
   parakeet: z.record(z.string(), z.string()).optional(),
   kws: z.record(z.string(), z.string()).optional(),
 })
-type LocalModel = z.infer<typeof manifestSchema> & { id: string; path: string }
+export type LocalModel = z.infer<typeof manifestSchema> & { id: string; path: string }
+/** Native keyword spotter opened from an installed pack. */
+export interface LocalSpotterHandle {
+  feed(pcm16: Uint8Array): void
+  onDetection(handler: (detection: { keyword: string; startTime: number }) => void): () => void
+  onFailure(handler: (error: Error) => void): () => void
+  close(): Promise<void>
+}
 /** Host configuration for explicitly installed native runtime and model packs. */
 export interface LocalVoiceConfig {
   runtimePath: string
@@ -24,9 +32,10 @@ export interface LocalVoiceConfig {
   timeoutMs: number
 }
 const replySchema = z.object({
-  type: z.enum(['ready', 'result', 'audio', 'chunk', 'error']), id: z.number().optional(), text: z.string().optional(),
+  type: z.enum(['ready', 'result', 'audio', 'chunk', 'detection', 'error']), id: z.number().optional(), text: z.string().optional(),
   error: z.string().optional(),
   sampleRate: z.number().optional(), speakers: z.number().optional(), samples: z.instanceof(Float32Array).optional(),
+  keyword: z.string().optional(), startTime: z.number().optional(),
 })
 type Reply = z.infer<typeof replySchema>
 
@@ -43,9 +52,10 @@ class NativeWorker {
   private readonly shutdownMs: number
   readonly ready: Promise<Reply>
   readonly closed: Promise<void>
-  constructor(config: LocalVoiceConfig, model: LocalModel) {
+  constructor(config: LocalVoiceConfig, model: LocalModel, keywords?: { file: string; score?: number; threshold?: number }) {
     this.shutdownMs = config.timeoutMs
-    this.worker = new Worker(join(config.runtimePath, 'worker.mjs'), { execArgv: [], workerData: { kind: model.kind, model, threads: config.threads } })
+    const provider = model.kind === 'stt' && model.engine !== 'parakeet' ? 'cpu' : prepareLocalProvider(config.runtimePath)
+    this.worker = new Worker(join(config.runtimePath, 'worker.mjs'), { execArgv: [], workerData: { kind: model.kind, model, threads: config.threads, provider, ...(keywords === undefined ? {} : { keywords }) } })
     this.closed = new Promise(resolveClosed => this.worker.once('exit', () =>{  resolveClosed() }))
     this.ready = new Promise<Reply>((resolveReady, rejectReady) => {
       const timer = setTimeout(() => { void this.close(); rejectReady(new Error('Local model loading timed out')) }, config.timeoutMs)
@@ -56,7 +66,7 @@ class NativeWorker {
         if (reply.type === 'ready') { clearTimeout(timer); resolveReady(reply); return }
         if (reply.id === undefined) { clearTimeout(timer); rejectReady(new Error(reply.error ?? 'Local worker failed')); return }
         const pending = this.pending.get(reply.id)
-        if (reply.type === 'chunk') {
+        if (reply.type === 'chunk' || reply.type === 'detection') {
           try { pending?.onChunk?.(reply) }
           catch (error) { pending?.reject(error instanceof Error ? error : new Error(String(error))); void this.close() }
           return
@@ -132,6 +142,51 @@ export class LocalVoice {
       models.push({ ...manifest, ...(kokoro ? { kokoro } : {}), ...(parakeet ? { parakeet } : {}), ...(kws ? { kws } : {}), id: entry.name, path })
     }
     return models
+  }
+  /** Open a streaming keyword spotter for an installed wake pack.
+   * @param id - Installed wake pack ID.
+   * @param keywords - Generated keywords file and optional scores.
+   * @returns a handle that releases its native worker on close.
+   */
+  async spotter(id: string, keywords: { file: string; score?: number; threshold?: number }): Promise<LocalSpotterHandle> {
+    this.assertActive()
+    const model = (await this.models()).find(item => item.id === id && item.kind === 'kws')
+    this.assertActive()
+    if (!model) throw new Error('Select an installed keyword spotter pack')
+    const worker = new NativeWorker(this.config, model, keywords)
+    this.workers.add(worker)
+    try { await worker.ready; this.assertActive() }
+    catch (error) { this.discard(worker); throw error }
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const owner = this
+    const detectors = new Set<(detection: { keyword: string; startTime: number }) => void>()
+    const reporters = new Set<(error: Error) => void>()
+    let queue: Promise<unknown> = Promise.resolve()
+    let closed = false
+    // The worker never replies to `dispose`, and any exit is terminal for the spotter.
+    void worker.closed.then(() => {
+      if (closed) return
+      for (const reporter of [...reporters]) reporter(new Error('Local voice worker stopped'))
+    })
+    return {
+      feed(pcm16: Uint8Array): void {
+        if (closed) return
+        // Serialize: the worker decodes one request at a time and order matters.
+        queue = queue.then(() => worker.call({ type: 'audio', audio: pcm16 }, undefined, reply => {
+          if (reply.type !== 'detection' || typeof reply.keyword !== 'string') return
+          const detection = { keyword: reply.keyword, startTime: reply.startTime ?? 0 }
+          for (const detector of [...detectors]) detector(detection)
+        })).catch(() => { /* a dead worker surfaces through the failure channel */ })
+      },
+      onDetection(handler) { detectors.add(handler); return () => { detectors.delete(handler) } },
+      onFailure(handler) { reporters.add(handler); return () => { reporters.delete(handler) } },
+      async close(): Promise<void> {
+        closed = true
+        detectors.clear()
+        owner.discard(worker)
+        await worker.closed
+      },
+    }
   }
   private assertActive(): void {
     if (this.disposed) throw new Error('Local voice is disposed')
