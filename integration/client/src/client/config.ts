@@ -35,12 +35,15 @@ export interface VoiceConfig {
   /** Select the voice pipeline or a native realtime speech provider. */
   voiceMode: 'pipeline' | 'sts'
   /** Selected native speech provider; credentials are retained independently. */
-  stsProvider: 'xai' | 'gemini' | 'openai' | 'openai-live'
+  stsProvider: 'xai' | 'gemini' | 'gemini-live-duplex' | 'openai' | 'openai-live'
   /** Gemini Live credential, separate from xAI. */
   geminiStsCredential: '' | 'gemini-sts'
   /** Gemini Live model and voice requested on the next connection. */
   geminiStsModel: string
   geminiStsVoice: string
+  /** Gemini Live Duplex uses the same Google key but has independent model and voice choices. */
+  geminiDuplexModel: string
+  geminiDuplexVoice: string
   /** OpenAI Realtime credentials and next-connection model and voice. */
   openaiStsCredential: '' | 'openai-sts'
   openaiLiveModel: string
@@ -99,7 +102,6 @@ export interface VoiceConfig {
   /** Voice used by speech-to-speech responses. */
   stsVoice: string
   /** Silence before the realtime provider responds, in seconds. */
-  liveAudioPollMs: number
   liveAudioThreshold: number
   liveAudioIdleMs: number
   stsSilenceSec: number
@@ -186,13 +188,15 @@ export type VoiceConfigActions = {
   setVoiceFavorites(draft: VoiceConfig, favorites: string[]): void
   setOpenaiLiveModel(draft: VoiceConfig, value: string): void
   setOpenaiLiveVoice(draft: VoiceConfig, value: string): void
-  setStsProvider(draft: VoiceConfig, provider: 'xai' | 'gemini' | 'openai' | 'openai-live'): void
+  setStsProvider(draft: VoiceConfig, provider: VoiceConfig['stsProvider']): void
   setOpenaiStsCredential(draft: VoiceConfig, configured: boolean): void
   setOpenaiStsModel(draft: VoiceConfig, model: string): void
   setOpenaiStsVoice(draft: VoiceConfig, voice: string): void
   setGeminiStsCredential(draft: VoiceConfig, configured: boolean): void
   setGeminiStsModel(draft: VoiceConfig, model: string): void
   setGeminiStsVoice(draft: VoiceConfig, voice: string): void
+  setGeminiDuplexModel(draft: VoiceConfig, model: string): void
+  setGeminiDuplexVoice(draft: VoiceConfig, voice: string): void
   setEndConversationEnabled(draft: VoiceConfig, on: boolean): void
   setAskBeforeBusyTask(draft: VoiceConfig, on: boolean): void
   setVoiceMode(draft: VoiceConfig, mode: 'pipeline' | 'sts'): void
@@ -279,6 +283,8 @@ export const DEFAULT_VOICE_CONFIG: VoiceConfig = {
   geminiStsCredential: '',
   geminiStsModel: 'gemini-3.8-live',
   geminiStsVoice: 'Kore',
+  geminiDuplexModel: '',
+  geminiDuplexVoice: 'kore',
   openaiStsCredential: '',
   openaiLiveModel: '',
   openaiLiveVoice: 'marin',
@@ -314,7 +320,6 @@ export const DEFAULT_VOICE_CONFIG: VoiceConfig = {
   stsCredential: '',
   stsModel: 'grok-voice-latest',
   stsVoice: 'eve',
-  liveAudioPollMs: 100,
   liveAudioThreshold: 0.005,
   liveAudioIdleMs: 350,
   stsSilenceSec: 0.5,
@@ -427,6 +432,8 @@ export function createVoiceConfigHandle(): VoiceConfigHandle {
       setGeminiStsCredential: (d, configured) => { d.geminiStsCredential = configured ? 'gemini-sts' : '' },
       setGeminiStsModel: (d, model) => { d.geminiStsModel = model.trim() },
       setGeminiStsVoice: (d, voice) => { d.geminiStsVoice = voice.trim() },
+      setGeminiDuplexModel: (d, model) => { d.geminiDuplexModel = model.trim() },
+      setGeminiDuplexVoice: (d, voice) => { d.geminiDuplexVoice = voice.trim() },
       setStsCredential: (d, configured) => { d.stsCredential = configured ? 'xai-sts' : '' },
       setStsModel: (d, model: string) => { d.stsModel = model.trim() },
       setStsVoice: (d, voice: string) => { d.stsVoice = voice.trim() },
@@ -518,6 +525,7 @@ export function normalizeVoiceConfig(partial: Partial<VoiceConfig> = {}): VoiceC
   // A saved model is kept exactly as chosen: the catalog offers every model the provider advertises
   // for the live transport, so rewriting the selection here would only undo the user's choice.
   out.geminiStsModel = out.geminiStsModel.replace(/^models\//, '')
+  out.geminiDuplexModel = out.geminiDuplexModel.replace(/^models\//, '')
   for (const value of [out.pipelineContextTurns, out.pipelineToolRounds]) {
     if (!Number.isSafeInteger(value) || value < 1) throw new Error('Pipeline conversation limits must be positive integers')
   }

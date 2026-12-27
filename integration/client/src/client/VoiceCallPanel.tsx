@@ -21,21 +21,23 @@ export function VoiceCallPanel({ sessionId, onToggle, onStop, onMute, onSpeakerM
   const visible = config.voiceUi === 'call-panel' && voice.phase !== 'idle'
     && voice.phase !== 'error' && (voice.phase !== 'connecting' || reconnecting)
   const active = visible && isActivePhase(voice.phase)
+  const inputTurn = voice.callCaption?.role === 'user' && !voice.callCaption.finalized
 
   useEffect(() => {
     if (!active) { setIntensity(0); return }
     return subscribeVoiceAudio((levels) => {
       const input = config.muted ? [] : levels.input
       const output = config.speakerMuted ? [] : levels.output
-      const bands = voice.phase === 'speaking' ? output : input
+      const bands = voice.phase === 'speaking' && !inputTurn ? output : input
       const average = bands.length ? bands.reduce((sum, level) => sum + level, 0) / bands.length : 0
       setIntensity(Math.min(1, Math.sqrt(Math.max(0, average)) * 1.45))
     })
-  }, [active, config.muted, config.speakerMuted, voice.phase])
+  }, [active, config.muted, config.speakerMuted, voice.phase, inputTurn])
 
   if (!visible) return null
   const caption = currentCallCaption(voice)
-  const userSpeaking = caption?.speaker === 'user' || (caption === null && (voice.phase === 'listening' || voice.phase === 'transcribing'))
+  const userSpeaking = caption?.speaker === 'user' || inputTurn
+    || (caption === null && (voice.phase === 'listening' || voice.phase === 'transcribing'))
   const message = caption?.text ?? (reconnecting ? t('mic.resuming')
     : voice.phase === 'connecting' ? t('mic.connecting')
     : voice.phase === 'standby' ? t('mic.standby')

@@ -2,6 +2,7 @@ import { openaiLiveProvider } from '@voicemesh/composer/server'
 /** Authenticated Grok realtime diagnostics; no microphone or coding task is opened. */
 import { xaiStsProvider } from '@voicemesh/composer/server'
 import { geminiStsProvider } from '@voicemesh/composer/server'
+import { geminiDuplexStsProvider } from '@voicemesh/composer/server'
 import { openaiStsProvider } from '@voicemesh/composer/server'
 import { resolveOpenaiStsAccess } from './sts-openai-access.ts'
 import { stsProbeAudio } from './sts-probe-audio.ts'
@@ -10,7 +11,7 @@ import { z } from 'zod'
 import { StsProtocolCheck, protocolCheckSession } from './sts-protocol-check.ts'
 
 const requestSchema = z.object({
-  provider: z.enum(['xai', 'gemini', 'openai', 'openai-live']).default('xai'),
+  provider: z.enum(['xai', 'gemini', 'gemini-live-duplex', 'openai', 'openai-live']).default('xai'),
   key: z.string().trim().min(1).max(4096),
   model: z.string().trim().min(1).max(200),
   voice: z.string().trim().min(1).max(100),
@@ -31,8 +32,9 @@ const eventSchema = z.record(z.string(), z.unknown())
 export async function probeSts(payload: unknown, signal: AbortSignal, timeoutMs: number): Promise<boolean> {
   const config = requestSchema.parse(payload)
   signal.throwIfAborted()
+  if (config.provider === 'gemini-live-duplex' && config.protocol) return false
   const transcriptionModel = config.provider === 'openai' ? await resolveOpenaiStsAccess(config.key, config.model, AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])) : undefined
-  const provider = config.provider === 'openai-live' ? openaiLiveProvider : config.provider === 'gemini' ? geminiStsProvider : config.provider === 'openai' ? openaiStsProvider : xaiStsProvider
+  const provider = config.provider === 'openai-live' ? openaiLiveProvider : config.provider === 'gemini' ? geminiStsProvider : config.provider === 'gemini-live-duplex' ? geminiDuplexStsProvider : config.provider === 'openai' ? openaiStsProvider : xaiStsProvider
   const adapter = provider.create({
     ...config, ...(transcriptionModel === undefined ? {} : { transcriptionModel }), instructions: config.provider === 'openai-live' ? 'This is an isolated voice diagnostic. When the caller speaks, delegate to the backend immediately. After its result, say exactly: The voice test is ready.' : protocolCheckSession.instructions,
     tools: config.protocol === true ? protocolCheckSession.tools : [],

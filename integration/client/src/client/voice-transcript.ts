@@ -51,6 +51,7 @@ function transcriptRow(event: SessionEventLike): VoiceTranscriptRow | undefined 
 }
 
 interface VoiceTranscriptNode {
+  readonly conversationId: string
   readonly role: 'user' | 'assistant'
   readonly text: string
   readonly streamId: string
@@ -62,11 +63,14 @@ interface VoiceTranscriptNode {
 }
 
 /** The expanded panel owns live captions until their explicit completion event. */
-export function showVoiceTranscriptInHistory(row: Pick<VoiceTranscriptNode, 'phase' | 'streamId'>,
+export function showVoiceTranscriptInHistory(row: Pick<VoiceTranscriptNode, 'phase' | 'streamId'>
+  & Partial<Pick<VoiceTranscriptNode, 'conversationId'>>,
   voice: Pick<VoicePhaseState, 'callPanelMinimized' | 'callCaption'>, callPanel: boolean): boolean {
   if (!callPanel || voice.callPanelMinimized === true) return true
   if (row.phase !== 'final') return false
-  return voice.callCaption?.id !== row.streamId || voice.callCaption.finalized
+  const id = voice.callCaption?.id
+  const pipelineId = row.conversationId === undefined ? undefined : `${row.conversationId}:${row.streamId}`
+  return (id !== row.streamId && id !== pipelineId) || voice.callCaption?.finalized === true
 }
 
 declare module '@deepseek-ai/dsh-client-ui-chat/client' {
@@ -89,7 +93,7 @@ export function createVoiceTranscriptDefinition(): ConversationNodeDefinition<Vo
       const row = transcriptRow(match.event)
       if (row === undefined) throw new Error('voice transcript requires voice/sts/transcript')
       return {
-        role: row.role, text: row.text, streamId: row.streamId,
+        conversationId: row.conversationId, role: row.role, text: row.text, streamId: row.streamId,
         seq: match.event.seq, time: match.event.time, phase: row.phase,
         ...(row.interrupted === true ? { interrupted: true } : {}),
         ...(row.taskRequestId === undefined ? {} : { taskRequestId: row.taskRequestId }),
@@ -99,7 +103,7 @@ export function createVoiceTranscriptDefinition(): ConversationNodeDefinition<Vo
       const row = transcriptRow(match.event)
       if (row === undefined) throw new Error('voice transcript update requires voice/sts/transcript')
       return {
-        role: row.role, text: row.text, streamId: row.streamId,
+        conversationId: row.conversationId, role: row.role, text: row.text, streamId: row.streamId,
         seq: match.event.seq, time: match.event.time, phase: row.phase,
         ...(row.interrupted === true ? { interrupted: true } : {}),
         ...(row.taskRequestId === undefined ? {} : { taskRequestId: row.taskRequestId }),

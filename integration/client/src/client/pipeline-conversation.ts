@@ -117,7 +117,7 @@ export class PipelineConversation {  private exchanges: Message[][] = []
       const allowTools = kind === 'user' && !dispatchAttempted && round < toolRounds
       signal.throwIfAborted()
       const tools = this.tools()
-      const draft = round === 0 && prepared && !prepared.calls.some(call => call.function.name === 'listener_cue') ? prepared : undefined
+      const draft = round === 0 && prepared && !prepared.calls.some(call => call.function.name === 'listener_cue') && (prepared.calls.length > 0 || (prepared.content.trim() !== '' && !/^(?:__SILENT__|SILENT)$/i.test(prepared.content.trim()))) ? prepared : undefined
       const reply = draft ?? await readReply(await this.deps.request({
         messages: [system, ...this.exchanges.flat(), ...exchange], stream: true,
         ...(allowTools ? { tools } : {}),

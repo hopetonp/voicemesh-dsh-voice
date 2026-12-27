@@ -1,9 +1,10 @@
 /** Live provider voice catalogs; documentation extraction has no bundled fallback list. */
 import { z } from 'zod'
+import { discoverVoices as discoverComposerVoices } from '@voicemesh/composer/server'
 
 /** Authenticated voice discovery and preview selection. */
 export const voiceRequest = z.object({
-  provider: z.enum(['deepgram', 'xai', 'openai', 'openai-live', 'gemini', 'fish', 'deepseek']), mode: z.enum(['sts', 'tts']),
+  provider: z.enum(['deepgram', 'xai', 'openai', 'openai-live', 'gemini', 'gemini-live-duplex', 'fish', 'deepseek']), mode: z.enum(['sts', 'tts']),
   key: z.string().max(4096), model: z.string().max(128), voice: z.string().trim().max(128).optional(),
   language: z.string().max(35).regex(/^(?:[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*)?$/).optional(),
 })
@@ -102,6 +103,7 @@ export function parseDocumentVoices(provider: 'openai' | 'openai-live' | 'gemini
  */
 export async function discoverVoices(input: unknown, signal: AbortSignal, maxBytes: number): Promise<VoiceCatalog> {
   const request = voiceRequest.parse(input)
+  if (request.provider === 'gemini-live-duplex') return discoverComposerVoices(request, signal, maxBytes)
   if (request.provider === 'deepseek') {
     if (request.mode !== 'tts') throw new Error('DeepSeek supports TTS only')
     return { voices: [metadata('stella', 'Stella'), metadata('tide', 'Tide')], source: 'documentation',

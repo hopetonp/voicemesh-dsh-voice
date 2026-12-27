@@ -317,7 +317,7 @@
   color: var(--dsw-alias-label-secondary);
 }
 
-/* Model picker sits next to its "Load models" action. */
+/* Model controls keep their labels and inputs aligned with the voice field. */
 .modelRow {
   display: flex;
   align-items: center;
@@ -328,6 +328,29 @@
   flex: 1;
   min-width: 0;
 }
+
+.fieldLabelRow { display: flex; align-items: center; gap: 4px; }
+
+.refreshIconButton {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.refreshIconButton:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.refreshIconButton:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.refreshIconButton:disabled { opacity: 0.5; cursor: default; }
+/* Provider and credential changes already refresh discovery. Keep manual refresh available for later. */
+.refreshIconButton { display: none; }
 
 /* ---------------------------------------------------------------- toggle
  * Subagent `.switch` pill: 36x20 track, 16px thumb translating on. */

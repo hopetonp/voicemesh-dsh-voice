@@ -14,6 +14,8 @@
 .header, .footer { display: flex; align-items: center; gap: 12px; }
 .header { justify-content: space-between; border-bottom: 1px solid var(--dsw-alias-border-l4); }
 .header h2 { font-size: 20px; margin: 0 0 8px; }
+.titleRow { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.titleRow h2 { min-width: 0; margin: 0; }
 .header p, .metadata p { margin: 0; color: var(--dsw-alias-label-tertiary); }
 .dialog button, .dialog select, .dialog input:not([type='checkbox']) {
   border: 1px solid var(--dsw-alias-border-l4);
@@ -29,6 +31,11 @@
 .dialog button[aria-pressed='true'] { color: var(--dsw-alias-brand-primary); }
 .dialog :focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
 .controls > input { width: 100%; box-sizing: border-box; }
+.dialog .refreshIconButton { box-sizing: border-box; display: grid; place-items: center;
+  width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px;
+  background: transparent; color: var(--dsw-alias-label-secondary); }
+/* Opening the picker loads the catalog; keep manual refresh available for later. */
+.dialog .refreshIconButton { display: none; }
 .filters { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
 .filters label { display: flex; align-items: center; gap: 6px; }
 .list { overflow-y: auto; min-height: 120px; padding: 0 24px 12px; }

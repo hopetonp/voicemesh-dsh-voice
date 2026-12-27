@@ -1,3 +1,8 @@
+import { LocalInstaller } from './local-install.ts'
+import { fileURLToPath } from 'node:url'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { voiceUpgradeRejection } from './voice-upgrade-auth.ts'
 import { mountVoicePreviewStream } from './voice-preview-stream.ts'
 import { z as wireZ } from 'zod'
 import { pipelineRecognizer } from './pipeline-recognizer.ts'
@@ -411,7 +416,14 @@ function memoDb(open: () => Promise<LastOutputDb>): { get(): Promise<LastOutputD
 /** Register the STT + TTS + health routes. */
 export function apply(ctx: Context, config: Config): void {
   mountConversationalProxy(ctx, config.maxBodyBytes, config.conversationalTimeoutMs ?? 120000)
-  const local = new LocalVoice({ runtimePath: config.localRuntimePath ?? '', modelsPath: config.localModelsPath ?? '',
+  const runtimePath = config.localRuntimePath || join(homedir(), '.dsh', 'voice', 'runtime')
+  const modelsPath = config.localModelsPath || join(homedir(), '.dsh', 'voice', 'models')
+  const moduleDir = dirname(fileURLToPath(import.meta.url))
+  const packagedRuntime = join(moduleDir, 'local-runtime')
+  const sourceRuntime = existsSync(packagedRuntime) ? packagedRuntime : resolve(moduleDir, '../../../lib/local-runtime')
+  const installer = new LocalInstaller(runtimePath, modelsPath, sourceRuntime)
+  ctx.effect(() => () => installer.dispose(), 'voice-host: local installer')
+  const local = new LocalVoice({ runtimePath, modelsPath,
     threads: config.localThreads ?? 2, idleMs: config.localIdleMs ?? 60000, timeoutMs: config.localTimeoutMs ?? 30000 })
   ctx.effect(() => () => local.dispose(), 'voice-host: local model workers')
   ctx.inject(['connection'], (connected) => {
@@ -419,11 +431,14 @@ export function apply(ctx: Context, config: Config): void {
       try { return { ok: true, value: await voiceCredentialOperation(ctx, endpoint, payload, config.deepgramKey) } }
       catch { return { ok: false, error: { code: 'voice/credentials', message: 'Voice credential operation failed; check host credential settings', details: {} } } }
     }), 'voice-host: credential setup')
-    connected.effect(() => registerVoiceRpc(connected.connection, '/voice-local', async (endpoint) => {
-      if (endpoint !== 'models') return { ok: false, error: { code: 'voice/local', message: 'Unknown local voice operation', details: {} } }
+    connected.effect(() => registerVoiceRpc(connected.connection, '/voice-local', async (endpoint, payload, signal) => {
       try {
+        if (endpoint === 'install') return { ok: true, value: installer.install(payload) }
+        if (endpoint === 'install-status') return { ok: true, value: installer.status() }
+        if (endpoint === 'install-size') return { ok: true, value: await installer.size(payload, signal) }
+        if (endpoint !== 'models') return { ok: false, error: { code: 'voice/local', message: 'Local wake operation is not supported', details: {} } }
         const models = await local.models()
-        return { ok: true, value: models.map(({ id, name, languages, kind }) => ({ id, name, languages, kind })) }
+        return { ok: true, value: models.map(({ id, name, languages, kind, engine }) => ({ id, name, languages, kind, engine })) }
       } catch (error) { return { ok: false, error: { code: 'voice/local', message: (error as Error).message, details: {} } } }
     }), 'voice-host: local model catalog')
     mountVoicePreviewStream(connected, config.maxBodyBytes, config.stsProbeTimeoutMs ?? 15000,
@@ -520,13 +535,15 @@ export function apply(ctx: Context, config: Config): void {
     })
   })
   const connect: WebSocketConnect = connectNodeWebSocket
-  const localRejection = (req: HttpRequest): 401 | 403 | undefined => {
+  type VoicePeer = { principal: { kind: string } }
+  const localRejection = (req: HttpRequest, peer?: VoicePeer): 401 | 403 | undefined => {
     const connection = ctx.get('connection')
-    return connection ? connection.requestRejection(req) : 401
+    const legacy = connection && typeof connection.requestRejection === 'function' ? () => connection.requestRejection(req) : undefined
+    return voiceUpgradeRejection(peer, legacy)
   }
   const engineNeedsXai = (engine: string): boolean => engine === 'grok'
   const keyFor = async (_req: HttpRequest, engine: string): Promise<string | null> => {
-    if (engine === 'vosk' || engine === 'kokoro') return null
+    if (engine === 'vosk' || engine === 'parakeet' || engine === 'kokoro') return null
     if (engine === 'openai' || engine === 'gemini') return readVoiceCredential(ctx, `${engine}-sts`)
     if (engine === 'fish') return readVoiceCredential(ctx, 'fish')
     if (engine === 'deepseek') return readVoiceCredential(ctx, 'deepseek-tts')
@@ -537,8 +554,9 @@ export function apply(ctx: Context, config: Config): void {
 
   const sttRoute = {
     kind: 'exact' as const,
+    auth: 'required' as const,
     path: config.path,
-    handler: async (req: HttpRequest, res: HttpResponse): Promise<void> => {
+    handler: async (req: HttpRequest, res: HttpResponse, peer?: VoicePeer): Promise<void> => {
       const chunks: Uint8Array[] = []
       req.on('data', (c: Uint8Array) => chunks.push(c))
       req.on('end', async () => {
@@ -562,16 +580,16 @@ export function apply(ctx: Context, config: Config): void {
         const sttEngine = rawEngine === '' || rawEngine === 'undefined' || rawEngine === 'null'
           ? 'deepgram-flux'
           : rawEngine
-        const rejection = localRejection(req)
+        const rejection = localRejection(req, peer)
         if (rejection) { res.statusCode = rejection; res.end('{}'); return }
         const key = await keyFor(req, sttEngine)
-        if (key === null && sttEngine !== 'vosk') {
+        if (key === null && sttEngine !== 'vosk' && sttEngine !== 'parakeet') {
           res.statusCode = 400
           res.setHeader('Content-Type', 'application/json')
           res.end(JSON.stringify({ ok: false, text: '', error: `no ${sttEngine === 'gemini' ? 'Gemini' : sttEngine === 'openai' ? 'OpenAI' : sttEngine === 'fish' ? 'Fish Audio' : engineNeedsXai(sttEngine) ? 'xAI' : 'Deepgram'} key available` }))
           return
         }
-        const recognizer = sttEngine === 'vosk' ? local.recognizer(headerValue(req.headers, 'x-stt-model') ?? '')
+        const recognizer = (sttEngine === 'vosk' || sttEngine === 'parakeet') ? local.recognizer(headerValue(req.headers, 'x-stt-model') ?? '')
           : pipelineRecognizer(sttEngine, connectSttWebSocket, () => key, headerValue(req.headers, 'x-stt-model'))
         if (recognizer === null) {
           res.statusCode = 400
@@ -600,9 +618,10 @@ export function apply(ctx: Context, config: Config): void {
   // as they speak instead of a single batch result after they stop.
   const sttStreamRoute = {
     kind: 'exact' as const,
+    auth: 'required' as const,
     path: config.sttStreamPath,
-    handler: async (req: HttpRequest, res: HttpResponse): Promise<void> => {
-      const rejection = localRejection(req)
+    handler: async (req: HttpRequest, res: HttpResponse, peer?: VoicePeer): Promise<void> => {
+      const rejection = localRejection(req, peer)
       if (rejection) { res.statusCode = rejection; res.end('{}'); return }
       const key = await keyFor(req, 'deepgram-flux')
       if (key === null) {
@@ -698,14 +717,15 @@ export function apply(ctx: Context, config: Config): void {
   const sttWsServer = new WebSocketServer({ noServer: true })
   const sttWsRoute: WebUpgradeRoute = {
     path: config.sttWsPath,
-    handler: async (req: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> => {
+    ...{ auth: 'required' as const },
+    handler: async (req: IncomingMessage, socket: Duplex, head: Buffer, peer?: VoicePeer): Promise<void> => {
       // The engine id comes from the URL (the browser appends `&engine=grok`
       // when the user selects Grok STT); default is Deepgram Flux.
       const engine = queryParam((req.url ?? '').split('?')[1] ?? '', 'engine') ?? 'deepgram-flux'
-      const rejection = localRejection(req)
+      const rejection = localRejection(req, peer)
       if (rejection) { socket.end(`HTTP/1.1 ${rejection} Rejected\r\nConnection: close\r\n\r\n`); return }
       const key = await wsKeyFor(req, engine)
-      if (key === null && engine !== 'vosk') {
+      if (key === null && engine !== 'vosk' && engine !== 'parakeet') {
         socket.end([
           'HTTP/1.1 401 Unauthorized',
           'Connection: close',
@@ -735,7 +755,7 @@ export function apply(ctx: Context, config: Config): void {
         }
 
         // The recognizer selected by the engine id (Deepgram Flux by default).
-        const recognizer = engine === 'vosk' ? local.recognizer(queryParam((req.url ?? '').split('?')[1] ?? '', 'model') ?? '')
+        const recognizer = (engine === 'vosk' || engine === 'parakeet') ? local.recognizer(queryParam((req.url ?? '').split('?')[1] ?? '', 'model') ?? '')
           : pipelineRecognizer(engine, connectSttWebSocket, () => key, queryParam((req.url ?? '').split('?')[1] ?? '', 'model') ?? '')
         if (recognizer === null) {
           ws.close(1011, 'unsupported STT engine')
@@ -852,8 +872,9 @@ export function apply(ctx: Context, config: Config): void {
 
   const ttsRoute = {
     kind: 'exact' as const,
+    auth: 'required' as const,
     path: config.ttsPath,
-    handler: async (req: HttpRequest, res: HttpResponse): Promise<void> => {
+    handler: async (req: HttpRequest, res: HttpResponse, peer?: VoicePeer): Promise<void> => {
       res.setHeader('Content-Type', 'application/json')
       const body = JSON.parse(await collectBody(req)) as { text?: unknown; voice?: unknown; engine?: unknown; model?: unknown }
       const text = body.text
@@ -864,7 +885,7 @@ export function apply(ctx: Context, config: Config): void {
       }
       const voice = typeof body.voice === 'string' && body.voice.trim() !== '' ? body.voice.trim() : undefined
       const ttsEngine = (typeof body.engine === 'string' && body.engine.trim() !== '') ? body.engine.trim() : 'deepgram'
-      const rejection = localRejection(req)
+      const rejection = localRejection(req, peer)
       if (rejection) { res.statusCode = rejection; res.end('{}'); return }
       const key = await keyFor(req, ttsEngine)
       if (key === null && ttsEngine !== 'kokoro') {
@@ -921,14 +942,15 @@ export function apply(ctx: Context, config: Config): void {
 
   const healthRoute = {
     kind: 'exact' as const,
+    auth: 'required' as const,
     path: config.healthPath,
-    handler: async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-      const rejection = localRejection(req)
+    handler: async (req: IncomingMessage, res: ServerResponse, peer?: VoicePeer): Promise<void> => {
+      const rejection = localRejection(req, peer)
       if (rejection) { res.statusCode = rejection; res.end('{}'); return }
       res.setHeader('Content-Type', 'application/json')
       const engine = headerValue(req.headers, 'x-stt-engine') ?? ''
-      if (engine === 'vosk') {
-        const rejection = localRejection(req)
+      if (engine === 'vosk' || engine === 'parakeet') {
+        const rejection = localRejection(req, peer)
         if (rejection) { res.statusCode = rejection; res.end('{}'); return }
         const started = performance.now()
         const recognizer = local.recognizer(headerValue(req.headers, 'x-stt-model') ?? '')
@@ -994,7 +1016,10 @@ export function apply(ctx: Context, config: Config): void {
   const lastOutputRoute = {
     kind: 'prefix' as const,
     path: lastOutputPath,
-    handler: async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
+    auth: 'required' as const,
+    handler: async (req: IncomingMessage, res: ServerResponse, peer?: VoicePeer): Promise<void> => {
+      const rejection = localRejection(req, peer)
+      if (rejection) { res.statusCode = rejection; res.end('{}'); return }
       res.setHeader('Content-Type', 'application/json')
       const db = await lastOutputDb.get()
       const method = (req.method ?? 'GET').toUpperCase()

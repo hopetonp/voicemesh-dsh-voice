@@ -114,11 +114,11 @@ export async function credentialedVoiceRequest(
   ctx: Context, input: unknown, deepgramRef = refs.deepgram,
 ): Promise<Record<string, unknown>> {
   const selected = z.object({
-    provider: z.enum(['fish', 'deepgram', 'xai', 'gemini', 'openai', 'openai-live', 'deepseek']), mode: z.enum(['sts', 'tts']).optional(),
+    provider: z.enum(['fish', 'deepgram', 'xai', 'gemini', 'gemini-live-duplex', 'openai', 'openai-live', 'deepseek']), mode: z.enum(['sts', 'tts']).optional(),
   }).parse(input)
   if (typeof input !== 'object' || input === null || 'key' in input) throw new Error('Browser voice requests cannot supply keys')
   if (selected.provider === 'deepseek' && selected.mode !== 'tts') throw new Error('DeepSeek supports TTS only')
-  const slot = selected.provider === 'deepseek' ? 'deepseek-tts' : selected.provider === 'openai-live' ? 'openai-sts' : selected.provider === 'fish' ? 'fish' : selected.provider === 'deepgram' ? 'deepgram' : selected.provider === 'xai' && selected.mode === 'tts' ? 'xai' : `${selected.provider}-sts` as const
+  const slot = selected.provider === 'deepseek' ? 'deepseek-tts' : selected.provider === 'openai-live' ? 'openai-sts' : selected.provider === 'gemini-live-duplex' ? 'gemini-sts' : selected.provider === 'fish' ? 'fish' : selected.provider === 'deepgram' ? 'deepgram' : selected.provider === 'xai' && selected.mode === 'tts' ? 'xai' : `${selected.provider}-sts` as const
   const key = await readVoiceCredential(ctx, slot, undefined, deepgramRef)
   return { ...input, key: key ?? '' }
 }

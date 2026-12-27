@@ -7,6 +7,7 @@ import type { VoiceConfig } from './config.ts'
 import type { VoiceRuntimeStore } from './state.ts'
 import { resolveStsSettings, createStsWebRtcAdapter } from './sts-settings.ts'
 import { createVoiceLifecycle } from './voice-lifecycle.ts'
+import { createStsCaptionCoordinator } from './sts-caption-coordinator.ts'
 export type { StsController } from '@voicemesh/composer/browser'
 
 /**
@@ -28,6 +29,7 @@ export function createStsController(config: () => VoiceConfig, voice: VoiceRunti
   // Sites that carry no reason of their own still need plain text (a missing
   // credential, a caption warning, a command notice).
   const baseText = typeof failureText === 'function' ? failureText({ reason: 'start' }) : failureText
+  let captions: ReturnType<typeof createStsCaptionCoordinator> | undefined
   // This version has no client-side notion of a session being "current": the conversation view is
   // bound to the session it renders, and voice is mounted for that same session, so a session voice
   // was started for is the linked one. Without a session feed nothing can be said about a binding.
@@ -42,22 +44,49 @@ export function createStsController(config: () => VoiceConfig, voice: VoiceRunti
       // model picker shows, instead of a connection failure the user cannot act on.
       if (provider.model.trim() === '') throw new Error(missingModelText ?? baseText)
       if (provider.voice.trim() === '') throw new Error(baseText)
+      captions?.dispose()
+      captions = provider.provider === 'openai-live' ? undefined
+        : createStsCaptionCoordinator(voice, provider.provider === 'gemini-live-duplex')
+      const currentCaptions = captions
       return { ...provider, nativePlayback: provider.provider === 'openai-live',
-        ...(provider.transport === 'webrtc' ? { rtcAdapter: () => createStsWebRtcAdapter(provider.provider, settings) } : {}) }
+        ...(provider.transport === 'webrtc' ? { rtcAdapter: () => {
+          const adapter = createStsWebRtcAdapter(provider.provider, settings)
+          return { ...adapter, decode: (event: unknown) => {
+            const events = adapter.decode(event)
+            if (captions === currentCaptions) for (const item of events) currentCaptions?.observe(item)
+            return events
+          } }
+        } } : {}) }
     },
     socket: () => {
       const socket = new WebSocket(hostWebSocketUrl('/voice-sts/live'))
+      const currentCaptions = captions
+      if (currentCaptions !== undefined) {
+        const send = socket.send.bind(socket)
+        socket.send = data => {
+          send(data)
+          // Audio batches are much larger than caption reports; parse only the
+          // message Composer emits for a playback caption.
+          if (captions !== currentCaptions || typeof data !== 'string' || !data.startsWith('{"type":"voice.playback-caption",')) return
+          try {
+            const event: unknown = JSON.parse(data)
+            if (typeof event === 'object' && event !== null) currentCaptions.observe(event as Readonly<Record<string, unknown>>)
+          } catch (_error) { /* Composer handles its own outgoing data. */ }
+        }
+      }
       socket.addEventListener('message', message => {
         if (typeof message.data !== 'string') return
         let event: unknown
         try { event = JSON.parse(message.data) }
         catch (_error) { return } // The Composer controller reports malformed frames.
-        if (typeof event !== 'object' || event === null || !('type' in event) || !('id' in event)
-          || typeof event.id !== 'string' || !('role' in event)
+        if (typeof event !== 'object' || event === null || !('type' in event)) return
+        if (captions === currentCaptions) currentCaptions?.observe(event as Readonly<Record<string, unknown>>)
+        if (!('id' in event) || typeof event.id !== 'string' || !('role' in event)
           || (event.role !== 'user' && event.role !== 'assistant')) return
         if (event.type === 'voice.live-caption') voice.setCallCaption(event.id, event.role)
         if (event.type === 'voice.caption-finalized') voice.finalizeCallCaption(event.id, event.role)
       })
+      socket.addEventListener('close', () => { currentCaptions?.dispose(); if (captions === currentCaptions) captions = undefined })
       return socket
     },
     start: (sessionId, settings, _provider, offer) => {

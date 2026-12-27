@@ -11,6 +11,7 @@
  */
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
+import { nextCallCaption } from './call-caption.ts'
 
 /** The visible voice phase. Mirrors the Flutter `VoiceState` for parity. */
 export type VoicePhase =
@@ -134,6 +135,9 @@ export function createVoiceRuntimeStore(): VoiceRuntimeStore {
     subscribe: store.subscribe,
     setPhase: phase => store.update((s) => {
       s.phase = phase
+      if ((phase === 'standby' || phase === 'error') && s.callCaption !== undefined) {
+        s.callCaption = { ...s.callCaption, finalized: true }
+      }
       if (phase === 'idle' || phase === 'listening' || phase === 'transcribing') {
         s.speechText = ''
         s.speechRevealed = ''
@@ -160,9 +164,7 @@ export function createVoiceRuntimeStore(): VoiceRuntimeStore {
     setSpeechText: text => store.update((s) => { s.speechText = text }),
     setSpeechRevealed: text => store.update((s) => { s.speechRevealed = text }),
     setCallCaption: (id, role) => store.update((s) => {
-      if (s.callCaption?.id !== id || s.callCaption.role !== role || s.callCaption.finalized) {
-        s.callCaption = { id, role, finalized: false }
-      }
+      s.callCaption = nextCallCaption(s.callCaption, id, role)
     }),
     finalizeCallCaption: (id, role) => store.update((s) => {
       if (s.callCaption?.id === id && s.callCaption.role === role) s.callCaption = { id, role, finalized: true }

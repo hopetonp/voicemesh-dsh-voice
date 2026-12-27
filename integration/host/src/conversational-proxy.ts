@@ -1,3 +1,4 @@
+import { voiceUpgradeRejection } from './voice-upgrade-auth.ts'
 /** Authenticated CVM HTTP streaming with credentials resolved only on the host. */
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-host-webserver'
@@ -20,9 +21,10 @@ export function mountConversationalProxy(ctx: Context, maxBytes: number, timeout
   })
   const lifetime = new AbortController()
   ctx.effect(() => () => { lifetime.abort() }, 'voice-host: CVM request lifetime')
-  ctx.effect(() => ctx.webServer.register({ kind: 'exact', path: '/api/voice/conversational', async handler(req, res) {
+  ctx.effect(() => ctx.webServer.register({ kind: 'exact', path: '/api/voice/conversational', ...{ auth: 'required' as const }, async handler(req, res, peer?: { principal: { kind: string } }) {
     const connection = ctx.get('connection')
-    const rejection = connection ? connection.requestRejection(req) : 401
+    const legacy = connection && typeof connection.requestRejection === 'function' ? () => connection.requestRejection(req) : undefined
+    const rejection = voiceUpgradeRejection(peer, legacy)
     if (rejection !== undefined) { res.statusCode = rejection; res.end('{}'); return }
     if (req.method !== 'POST') { res.statusCode = 405; res.end('{}'); return }
     const controller = new AbortController()

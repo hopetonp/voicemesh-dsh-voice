@@ -12,18 +12,18 @@ In DeepSeek Harness, enable **Experimental plugins → Custom plugin markets**. 
 https://raw.githubusercontent.com/hopetonp/voicemesh-dsh-voice/main/market/index.json
 ```
 
-Open the VoiceMesh card to install beta.20.
+Open the VoiceMesh card to install beta.21.
 
 ### In the app (Web or Desktop)
 
-Open **Plugins → Add plugin** in DeepSeek Harness, enter `@voicemesh/dsh-voice@0.1.0-beta.20`, and install it. Restart DeepSeek Harness, then enable **Voice Conversation by Hopeton** in **Plugins** and open its settings editor. Registry installs show newer versions under **Versions**; select **Show prereleases** for beta updates.
+Open **Plugins → Add plugin** in DeepSeek Harness, enter `@voicemesh/dsh-voice@0.1.0-beta.21`, and install it. Restart DeepSeek Harness, then enable **Voice Conversation by Hopeton** in **Plugins** and open its settings editor. Registry installs show newer versions under **Versions**; select **Show prereleases** for beta updates.
 
 ### Optional terminal setup for Web
 
 If you manage the Web profile from a terminal, install the same package with:
 
 ```sh
-dsh plugin --profile web add @voicemesh/dsh-voice@0.1.0-beta.20
+dsh plugin --profile web add @voicemesh/dsh-voice@0.1.0-beta.21
 ```
 
 Restart the Web profile after installing or updating the plugin.
@@ -34,10 +34,10 @@ In DeepSeek Harness, open **Plugins → Add plugin** and paste either the reposi
 
 ```text
 https://github.com/hopetonp/voicemesh-dsh-voice
-https://github.com/hopetonp/voicemesh-dsh-voice/releases/download/v0.1.0-beta.20/voicemesh-dsh-voice-0.1.0-beta.20.tgz
+https://github.com/hopetonp/voicemesh-dsh-voice/releases/download/v0.1.0-beta.21/voicemesh-dsh-voice-0.1.0-beta.21.tgz
 ```
 
-The GitHub and npm installation commands above target beta.20.
+The GitHub and npm installation commands above target beta.21.
 
 Install it, restart Harness, then enable **Voice Conversation by Hopeton** in **Plugins**.
 
@@ -53,11 +53,15 @@ The editor has **General**, **Voice provider**, and **Conversation** areas. Choo
 
 For DeepSeek pipeline synthesis, choose DeepSeek, then select Stella or Tide. It uses the Harness DeepSeek API-key reference from `llm-deepseek.apiKeyEnv` (default `DEEPSEEK_API_KEY`). Save the optional dedicated TTS key only to override that reference; removing the override returns to the Harness key. DeepSeek account sign-in alone does not provide an API key for TTS.
 
-Realtime model choices come from VoiceMesh Composer's provider catalog for the saved key.
+Realtime model choices are fetched for the saved provider key. Switching providers reloads the available models. Select **Gemini Live Duplex** as a separate speech provider; it uses the saved Gemini key and has its own model and voice choices.
 
 When asked to identify itself, the voice assistant names its VoiceMesh version, active speech provider, and selected voice.
 
 The STS connection test starts and closes a normal voice call for the open chat. The audio-and-tools test asks you to speak a one-time code and checks for a real tool result and completed speech playback; it requires a microphone, an unmuted voice speaker, and provider access. Both tests leave an existing voice call alone.
+
+If voice cannot find an audio input, it shows “No microphone found. Connect or enable a microphone, then try again.” Microphone permission, device availability, and unsupported audio formats have separate messages.
+
+Gemini Live Duplex accepts live audio and tool results but not injected text turns. Its connection test is available; the audio-and-tools test is unavailable. Coding task completions and panel read-back are spoken through Gemini synthesis using the selected voice.
 
 The live STS, pipeline TTS, and voice preview routes support the owner-authenticated upgrade API in Desktop 0.3.0-rc.1. The pipeline STT routes have not been verified with 0.3.0-rc.1.
 
@@ -69,14 +73,14 @@ With GPT Live, enable **Ask before starting work while agent is busy** to choose
 
 | Mode | Current choices |
 | --- | --- |
-| Realtime speech | GPT Live, OpenAI Realtime, Gemini Live, and xAI Grok. The selected provider handles the live speech conversation. |
+| Realtime speech | GPT Live, OpenAI Realtime, Gemini Live, Gemini Live Duplex, and xAI Grok. The selected provider handles the live speech conversation. |
 | Pipeline speech recognition | Local Vosk or Parakeet; Deepgram, Grok, OpenAI, Gemini, or Fish Audio. |
 | Pipeline speech synthesis | Local Kokoro; Deepgram, DeepSeek TTS (Stella or Tide), Grok, OpenAI, Gemini, or Fish Audio. |
 | Pipeline conversational model | A model already configured in Harness, or an OpenAI-compatible endpoint. Endpoint presets include DeepSeek, OpenAI, Grok, Gemini, Groq, Mistral, and OpenRouter; a manual endpoint is also available. |
 
 The model and voice lists depend on the selected provider and its current configuration. DeepSeek is available as a pipeline conversational model and as a TTS provider; its Stella and Tide voice catalog is documented in the [DeepSeek TTS guide](https://api-docs.deepseek.com/guides/tts/). It is not a realtime speech provider.
 
-VoiceMesh does not download or choose local pipeline speech models automatically. If you select a local speech engine, download its model pack through the setup flow and select it there. A local speech-recognition or synthesis engine does not make the selected conversational model local.
+VoiceMesh does not download local pipeline speech models automatically. Install a model pack through the setup flow; VoiceMesh selects an installed model or voice when the saved choice is unavailable. A local speech-recognition or synthesis engine does not make the selected conversational model local.
 
 With **Embedded with orb**, the chat composer shows a voice control for an empty draft and Send while text is present. Live voice status and mute controls stay below the composer, including while Harness voice input is active. Live transcript fragments from one exchange stay in one row per speaker, even when the speakers' fragments interleave. When speech starts a coding task, chat shows the task message once.
 

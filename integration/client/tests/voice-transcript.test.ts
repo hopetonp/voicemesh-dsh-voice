@@ -23,3 +23,15 @@ test('expanded panel owns live text; minimized panel yields it to history', () =
   assert.equal(showVoiceTranscriptInHistory(final,
     { ...expanded, callCaption: { ...expanded.callCaption, finalized: true } }, true), true)
 })
+
+test('Pipeline caption hides only its own exchange while the panel is expanded', () => {
+  const current = { conversationId: 'exchange-2', phase: 'final' as const, streamId: 'assistant' }
+  const earlier = { ...current, conversationId: 'exchange-1' }
+  const voice = { callPanelMinimized: false,
+    callCaption: { id: 'exchange-2:assistant', role: 'assistant' as const, finalized: false } }
+  assert.equal(showVoiceTranscriptInHistory(current, voice, true), false)
+  assert.equal(showVoiceTranscriptInHistory(earlier, voice, true), true)
+  assert.equal(showVoiceTranscriptInHistory(current, { ...voice, callPanelMinimized: true }, true), true)
+  assert.equal(showVoiceTranscriptInHistory(current,
+    { ...voice, callCaption: { ...voice.callCaption, finalized: true } }, true), true)
+})

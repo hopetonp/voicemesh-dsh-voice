@@ -7,9 +7,12 @@ import type { SpeechRecognizer, TurnStreamingRecognizer, RecognizedTurn, SpeechS
 
 const voiceSchema = z.object({ id: z.string(), name: z.string(), languages: z.array(z.string()), gender: z.string().default(''), region: z.string().default('') })
 const manifestSchema = z.object({
-  kind: z.enum(['stt', 'tts']), name: z.string(), languages: z.array(z.string()), sourceUrl: z.url(),
+  kind: z.enum(['stt', 'tts', 'kws']), name: z.string(), languages: z.array(z.string()), sourceUrl: z.url(),
   voices: z.array(voiceSchema).default([]),
+  engine: z.enum(['vosk', 'parakeet']).optional(),
   kokoro: z.record(z.string(), z.string()).optional(),
+  parakeet: z.record(z.string(), z.string()).optional(),
+  kws: z.record(z.string(), z.string()).optional(),
 })
 type LocalModel = z.infer<typeof manifestSchema> & { id: string; path: string }
 /** Host configuration for explicitly installed native runtime and model packs. */
@@ -110,7 +113,9 @@ export class LocalVoice {
    */
   async models(): Promise<LocalModel[]> {
     if (!this.config.runtimePath || !this.config.modelsPath) return []
-    const entries = await readdir(this.config.modelsPath, { withFileTypes: true })
+    let entries
+    try { entries = await readdir(this.config.modelsPath, { withFileTypes: true }) }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []; throw error }
     const models: LocalModel[] = []
     for (const entry of entries) {
       if (!entry.isDirectory()) continue
@@ -121,7 +126,10 @@ export class LocalVoice {
       const manifest = manifestSchema.parse(JSON.parse(raw))
       const kokoro = manifest.kokoro === undefined ? undefined : Object.fromEntries(Object.entries(manifest.kokoro)
         .map(([key, value]) => [key, value.split(',').map(asset => resolve(path, asset)).join(',')]))
-      models.push({ ...manifest, ...(kokoro ? { kokoro } : {}), id: entry.name, path })
+      const assets = (record: Record<string, string> | undefined): Record<string, string> | undefined => record && Object.fromEntries(Object.entries(record).map(([key, value]) => [key, resolve(path, value)]))
+      const parakeet = assets(manifest.parakeet)
+      const kws = assets(manifest.kws)
+      models.push({ ...manifest, ...(kokoro ? { kokoro } : {}), ...(parakeet ? { parakeet } : {}), ...(kws ? { kws } : {}), id: entry.name, path })
     }
     return models
   }

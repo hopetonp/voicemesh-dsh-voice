@@ -1,4 +1,4 @@
-import { previewLive } from '@voicemesh/composer/server'
+import { previewLive, previewStsVoice } from '@voicemesh/composer/server'
 /** Isolated voice samples; previews have no coding tools or linked conversation. */
 import { z } from 'zod'
 import type { LocalVoice } from './local-voice.ts'
@@ -49,6 +49,11 @@ export async function previewVoice(
     if (request.mode !== 'sts') throw new Error('Live previews require realtime mode')
     return previewLive(request.key, request.model, request.voice, phrase, signal, timeoutMs, maxBytes, onAudio === undefined ? undefined : (pcm) => { onAudio({ audio: pcm.toString('base64'), sampleRate: 24000 }) })
   }
+  if (request.provider === 'gemini-live-duplex') {
+    if (request.mode !== 'sts') throw new Error('Duplex previews require realtime mode')
+    return previewStsVoice(request.provider, { key: request.key, model: request.model, voice: request.voice }, phrase, signal,
+      onAudio === undefined ? undefined : (pcm, sampleRate) => { onAudio({ audio: Buffer.from(pcm).toString('base64'), sampleRate }) })
+  }
   const chunks: Uint8Array[] = []
   let size = 0
   let sampleRate = 16000
@@ -75,10 +80,10 @@ export async function previewVoice(
         return { status: response.status, body: '', bodyBytes: await readVoiceBody(response, maxBytes) }
       }, append, request.voice, request.model)
     if (synth === null || synth === undefined) throw new Error('Voice synthesizer is unavailable')
-    sampleRate = synth.outputSampleRate
+    if (request.provider !== 'kokoro') sampleRate = synth.outputSampleRate
     const abort = (): void => { synth.stop() }
     signal.addEventListener('abort', abort, { once: true })
-    try { signal.throwIfAborted(); await synth.speak(phrase); signal.throwIfAborted() }
+    try { signal.throwIfAborted(); await synth.speak(phrase, bytes => { sampleRate = synth.outputSampleRate; append(bytes) }); signal.throwIfAborted() }
     finally { signal.removeEventListener('abort', abort); synth.dispose() }
     }
   } else {

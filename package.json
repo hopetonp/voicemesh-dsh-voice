@@ -1,6 +1,6 @@
 {
   "name": "@voicemesh/dsh-voice",
-  "version": "0.1.0-beta.20",
+  "version": "0.1.0-beta.21",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -11,6 +11,7 @@
     "check": "node scripts/check-source.mjs",
     "test:live-task-instruction": "node --test integration/host/tests/live-task-instruction.test.ts",
     "test:voice-rpc": "node --test integration/host/tests/voice-rpc.test.ts",
+    "test:duplex-turn": "node --test integration/client/tests/sts-duplex-turn.test.ts integration/host/tests/sts-gemini-duplex-events.test.ts",
     "package": "node scripts/package-release.mjs"
   },
   "engines": {

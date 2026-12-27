@@ -53,6 +53,7 @@ import { createVoiceLifecycle } from './voice-lifecycle.ts'
 import { createVoiceControls } from './voice-controls.ts'
 import { observeVoiceDiagnostic } from './sts-diagnostic.ts'
 import { createStatusSounds } from './status-sounds.ts'
+import { microphoneErrorText } from './microphone-error.ts'
 
 export { MicDock } from './MicDock.tsx'
 export { VoiceSettings } from './VoiceSettings.tsx'
@@ -65,13 +66,17 @@ export { createVoiceRuntimeStore, phaseColor, phaseLabel } from './state.ts'
 /**
  * Word one realtime failure. The host names its own endings with an application close code, so a
  * replaced connection or a finished session is reported as itself instead of as a credential
- * problem; every other failure keeps the settings reminder.
+ * problem. Known microphone failures name the input problem; other failures keep the settings reminder.
  * @param t - locale lookup for this plugin's dictionary.
  * @param failure - reason and bounded detail reported by the controller.
  * @returns the message shown in the dock.
  */
 export function realtimeFailureText(t: (key: VoiceKey) => string, failure: StsFailure): string {
   const code = failure.detail === undefined ? failure.reason : `${failure.reason}: ${failure.detail}`
+  if (failure.reason === 'media') {
+    const message = microphoneErrorText(t, failure.detail)
+    if (message !== null) return message
+  }
   if (failure.reason === 'socket-closed') {
     if (code.includes('4001')) return `${t('sts.superseded')} [${code}]`
     if (code.includes('4000')) return `${t('sts.ended')} [${code}]`
@@ -427,7 +432,7 @@ export function apply(ctx: ClientContext): void {
       voice.setError(null)
       connectStartedAt = performance.now()
       return controls.start(id).catch((e) => {
-        voice.setError((e as Error).message)
+        voice.setError(microphoneErrorText(t, e) ?? (e as Error).message)
         voice.setPhase('error')
       })
     },
@@ -447,7 +452,7 @@ export function apply(ctx: ClientContext): void {
       // `readBackOutput` recovers it from the persisted session, so it also
       // works after a page reload (when the in-memory `lastReply` is gone).
       void controls.readBackOutput(sessionId).catch((e) => {
-        voice.setError((e as Error).message)
+        voice.setError(microphoneErrorText(t, e) ?? (e as Error).message)
       })
     },
     sources: {

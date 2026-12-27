@@ -5,7 +5,7 @@ import type { StsModelListing } from './sts-model.ts'
 import { thinkingLevelLabel } from './locales.ts'
 /** Voice preferences, write-only host credential setup, and provider diagnostics. */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { IconChevronDownOutlineRegular, Button, Menu } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconChevronDownOutlineRegular, IconRefreshOutlineRegular, Button, Menu } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import { resolveStsSettings } from './sts-settings.ts'
@@ -175,12 +175,7 @@ export function VoiceSettings({
     const signal = new AbortController().signal
     const models = await listLocalModels(signal)
     setLocalModels(models)
-    const recognition = models.find(model => model.kind === 'stt' && (model.engine ?? 'vosk') === localSttEngine(config.sttEngine))
-    if (!config.localSttModel && recognition) actions.setLocalSttModel(recognition.id)
-    if (!config.localTtsVoice && models.some(model => model.kind === 'tts')) {
-      const catalog = await listVoices({ provider: 'kokoro', mode: 'tts', model: '' }, signal)
-      if (catalog.voices[0]) actions.setLocalTtsVoice(catalog.voices[0].id)
-    }
+
   }
   const [localError, setLocalError] = useState('')
   useEffect(() => {
@@ -223,6 +218,14 @@ export function VoiceSettings({
       .catch((error: Error) => { if (!abort.signal.aborted) setLocalError(error.message) })
     return () => abort.abort()
   }, [config.sttEngine, config.ttsEngine, config.wakeEnabled, listLocalModels])
+  useEffect(() => {
+    if (config.ttsEngine !== 'kokoro' || config.localTtsVoice || !localModels.some(model => model.kind === 'tts')) return
+    const abort = new AbortController()
+    void listVoices({ provider: 'kokoro', mode: 'tts', model: '' }, abort.signal).then(catalog => {
+      if (!abort.signal.aborted && catalog.voices[0]) actions.setLocalTtsVoice(catalog.voices[0].id)
+    }).catch((error: Error) => { if (!abort.signal.aborted) setLocalError(error.message) })
+    return () => abort.abort()
+  }, [config.ttsEngine, config.localTtsVoice, localModels, listVoices, actions])
   // Keep the saved local model consistent with the selected local engine: a model installed for
   // the other engine would load the wrong decoder under this engine's label.
   useEffect(() => {
@@ -255,6 +258,7 @@ export function VoiceSettings({
   const selectStsVoice = (value: string): void => {
     if (config.stsProvider === 'openai-live') actions.setOpenaiLiveVoice(value)
     else if (config.stsProvider === 'gemini') actions.setGeminiStsVoice(value)
+    else if (config.stsProvider === 'gemini-live-duplex') actions.setGeminiDuplexVoice(value)
     else if (config.stsProvider === 'openai') actions.setOpenaiStsVoice(value)
     else actions.setStsVoice(value)
   }
@@ -280,6 +284,7 @@ export function VoiceSettings({
         if (onlyModel !== undefined) {
           if (selectedSts.provider === 'openai-live') actions.setOpenaiLiveModel(onlyModel)
           else if (selectedSts.provider === 'gemini') actions.setGeminiStsModel(onlyModel)
+          else if (selectedSts.provider === 'gemini-live-duplex') actions.setGeminiDuplexModel(onlyModel)
           else if (selectedSts.provider === 'openai') actions.setOpenaiStsModel(onlyModel)
           else actions.setStsModel(onlyModel)
         }
@@ -637,26 +642,32 @@ export function VoiceSettings({
         </div>
         {config.voiceMode === 'sts' ? <>
           <SelectField id="voice-sts-provider" label={t('sts.provider')} value={config.stsProvider}
-            options={(['xai', 'gemini', 'openai-live', 'openai'] as const).map(value => ({ value, label: t(`sts.${value}`) }))}
+            options={(['xai', 'gemini', 'gemini-live-duplex', 'openai-live', 'openai'] as const).map(value => ({ value, label: t(`sts.${value}`) }))}
             onChange={value => actions.setStsProvider(value)} />
           <ConnectionSettings t={t} error={credentialError}
             indicator={selectedSts.credential ? <span className={css.vadStatusOk} role="img" aria-label={t('key.saved')}>✓</span> : undefined}>
             {(onSaved) => <CredentialField t={t} id="voice-sts-key" label={t('sts.key')} applyLabel={t('key.applyAndClose')}
               configured={Boolean(selectedSts.credential)} value={stsCredentialInput} onChange={setStsCredentialInput}
-              disabled={credentialBusy} onApply={() => saveKey(config.stsProvider === 'openai-live' ? 'openai-sts' : `${config.stsProvider}-sts`, stsCredentialInput, () => { setStsCredentialInput(''); setModelsRefresh(value => value + 1) }, onSaved)} />}
+              disabled={credentialBusy} onApply={() => saveKey(config.stsProvider === 'openai-live' ? 'openai-sts' : config.stsProvider === 'gemini-live-duplex' ? 'gemini-sts' : `${config.stsProvider}-sts`, stsCredentialInput, () => { setStsCredentialInput(''); setModelsRefresh(value => value + 1) }, onSaved)} />}
           </ConnectionSettings>
           <div className={css.realtimeSelectionRow}>
             <div className={css.realtimeModel}>
-              {stsModelsState === 'ready' && stsModels.length > 0 && <div className={css.field}>
-                <label className={css.label} htmlFor="voice-sts-model">{t('conv.model')}</label>
-                <MenuModel id="voice-sts-model" placeholder={t('sts.chooseModel')}
-                  value={stsModels.some(model => model.id === selectedSts.model) ? selectedSts.model : ''}
-                  models={stsModels.map(model => model.id)}
-                  onChange={value => config.stsProvider === 'openai-live' ? actions.setOpenaiLiveModel(value) : config.stsProvider === 'gemini' ? actions.setGeminiStsModel(value) : config.stsProvider === 'openai' ? actions.setOpenaiStsModel(value) : actions.setStsModel(value)} />
-              </div>}
-              {(stsModelsState !== 'ready' || stsModels.length === 0) && <div className={css.btnRow}>
-                <span className={css.hint} role="status">{stsModelsState === 'loading' ? t('sts.loadingModels') : stsModelsState === 'error' ? t('conv.modelsFail') : stsModelsState === 'ready' ? t('sts.noModels') : t('key.unset')}</span>
-              </div>}
+              <div className={css.field}>
+                <div className={css.fieldLabelRow}>
+                  <label className={css.label} htmlFor="voice-sts-model">{t('conv.model')}</label>
+                  <button type="button" className={css.refreshIconButton} aria-label={t('sts.refreshModels')}
+                    title={t('sts.refreshModels')} disabled={selectedSts.credential === '' || stsModelsState === 'loading'}
+                    onClick={() => setModelsRefresh(value => value + 1)}><IconRefreshOutlineRegular size={16} /></button>
+                </div>
+                <div className={css.modelRow}>
+                  {stsModelsState === 'ready' && stsModels.length > 0
+                    ? <MenuModel id="voice-sts-model" placeholder={t('sts.chooseModel')}
+                      value={stsModels.some(model => model.id === selectedSts.model) ? selectedSts.model : ''}
+                      models={stsModels.map(model => model.id)}
+                      onChange={value => config.stsProvider === 'openai-live' ? actions.setOpenaiLiveModel(value) : config.stsProvider === 'gemini' ? actions.setGeminiStsModel(value) : config.stsProvider === 'gemini-live-duplex' ? actions.setGeminiDuplexModel(value) : config.stsProvider === 'openai' ? actions.setOpenaiStsModel(value) : actions.setStsModel(value)} />
+                    : <span className={css.hint} role="status">{stsModelsState === 'loading' ? t('sts.loadingModels') : stsModelsState === 'error' ? t('conv.modelsFail') : stsModelsState === 'ready' ? t('sts.noModels') : t('key.unset')}</span>}
+                </div>
+              </div>
             </div>
             <div className={css.field}>
               <label className={css.label} htmlFor="voice-sts-voice">{t('sts.voice')}</label>
@@ -680,8 +691,8 @@ export function VoiceSettings({
           <div className={css.btnRow}>
             <Button variant="outline" size="sm" disabled={stsBusy || selectedSts.credential === '' || stsCredentialInput.trim() !== ''}
               onClick={() => { void testSts() }}>{stsBusy ? t('conv.checking') : t('sts.test')}</Button>
-            <Button variant="outline" size="sm" disabled={stsBusy || selectedSts.credential === '' || stsCredentialInput.trim() !== ''}
-              onClick={() => { void testSts(true) }}>{t('sts.protocolTest')}</Button>
+            {selectedSts.provider !== 'gemini-live-duplex' && <Button variant="outline" size="sm" disabled={stsBusy || selectedSts.credential === '' || stsCredentialInput.trim() !== ''}
+              onClick={() => { void testSts(true) }}>{t('sts.protocolTest')}</Button>}
             {stsBusy && stsProtocol && stsChallenge !== null && <span role="status" className={css.hint}>{t('sts.protocolSay').replaceAll('{code}', stsChallenge)}</span>}
             {stsResult !== null && <span role="status" className={`${css.hint} ${stsResult === true ? css.resultOk : css.resultFail}`}>{stsResult === true ? (stsProtocol ? t('sts.protocolReady') : t('sts.ready')) : stsResult === 'no-session' ? t('sts.testNoSession') : stsResult === 'busy' ? t('sts.testBusy') : stsResult === 'muted' ? t('sts.testMuted') : stsResult === 'no-tool' ? t('sts.testNoTool') : stsResult === 'no-audio' ? t('sts.testNoAudio') : t('sts.failed')}</span>}
           </div>

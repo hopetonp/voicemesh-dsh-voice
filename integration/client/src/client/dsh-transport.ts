@@ -22,6 +22,8 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionFace } from '@deepseek-ai/dsh-api-session-controller/client'
 import { createPipelinePlayback, speechMarkdown } from '@voicemesh/composer/browser'
 import { createMicCapture, type MicHandle } from '@voicemesh/composer/browser'
+import { reconnectBeforePipelineSpeech } from './pipeline-speech-gate.ts'
+import { createPipelineCaptionCoordinator, createPipelineTranscriptEcho } from './pipeline-caption-coordinator.ts'
 import { createVoiceWakeChannel, shouldListen, type VoiceWakeChannel } from './wake-channel.ts'
 import { hostWebSocketUrl } from './host-address.ts'
 import { buildVoiceLoop, type VoiceLoopOptions, type VoiceLoop, type VoiceLoopHost, type VoiceProgressUpdate, type SttStreamHandle, type TranscriptEcho, type VoiceAckDecision } from './loop.ts'
@@ -171,6 +173,7 @@ export interface ConversationalModels {
 export function buildDshTransport(
   ctx: ClientContext,
   deps: VoiceDeps,
+  captions?: ReturnType<typeof createPipelineCaptionCoordinator>,
 ): {
   host: VoiceLoopHost
   unlock(): Promise<void>
@@ -259,16 +262,24 @@ export function buildDshTransport(
         yield text
       }
     })()
-    await playback.play(observed, onStart, signal, false, async (caption, captionId) => {
+    await playback.play(observed, () => {
+      if (activeSpeechRun === speechRun) captions?.beginAssistant(`playing-${speechRun}`)
+      onStart?.()
+    }, signal, false, async (caption, captionId) => {
+      if (activeSpeechRun === speechRun) captions?.beginAssistant(captionId)
       if (activeSpeechRun === speechRun) deps.onSpeechRevealed?.(caption.text)
-      if (!sessionId || !deps.getConfig().transcriptHistory) return
-      const connection = ctx.get('connection') as ConnectionHandle | undefined
-      if (connection === undefined) throw new Error('Voice connection unavailable')
-      const result = await connection.rpc.call('/api', 'voice-pipeline/exchange', {
-        sessionId, user: '', assistant: caption.text,
-        playback: { id: captionId, phase: caption.phase, interrupted: caption.interrupted },
-      })
-      if (!result.ok) throw new Error('Voice transcript could not be saved')
+      try {
+        if (!sessionId || !deps.getConfig().transcriptHistory) return
+        const connection = ctx.get('connection') as ConnectionHandle | undefined
+        if (connection === undefined) throw new Error('Voice connection unavailable')
+        const result = await connection.rpc.call('/api', 'voice-pipeline/exchange', {
+          sessionId, user: '', assistant: caption.text,
+          playback: { id: captionId, phase: caption.phase, interrupted: caption.interrupted },
+        })
+        if (!result.ok) throw new Error('Voice transcript could not be saved')
+      } finally {
+        if (caption.phase === 'final' && activeSpeechRun === speechRun) captions?.finishAssistant(captionId)
+      }
     }, nativeStream)
   }
 
@@ -473,30 +484,46 @@ export function buildDshTransport(
     ttsStream: (texts, onStart, signal, sessionId) => playTexts(texts, onStart, signal, true, sessionId),
 
     async recordExchange(sessionId: string, user: string, assistant: string): Promise<void> {
+      captions?.finishInput(user)
       if (!deps.getConfig().transcriptHistory) return
       const connection = ctx.get('connection') as ConnectionHandle | undefined
       if (connection === undefined) throw new Error('Voice connection unavailable')
-      const result = await connection.rpc.call('/api', 'voice-pipeline/exchange', { sessionId, user, assistant })
+      const exchangeId = user === '' ? undefined : captions?.inputId()
+      const result = await connection.rpc.call('/api', 'voice-pipeline/exchange', {
+        sessionId, user, assistant, ...(exchangeId === undefined ? {} : { exchangeId }),
+      })
       if (!result.ok) throw new Error('Voice transcript could not be saved')
     },
 
     async openTranscriptEcho(sessionId: string): Promise<TranscriptEcho | null> {
+      captions?.beginInput(randomUUID())
       const session = sessionFor(sessionId)
       if (session === undefined) return null
-      const handle = session.beginSubmission({ text: '', mode: 'queue', attachments: [] })
-      return {
-        update(text: string): void { session.updateSubmissionText(handle.requestId, text) },
-        async commit(text: string): Promise<void> {
-          session.updateSubmissionText(handle.requestId, text)
-          const result = await session.prompt([{ type: 'text', text }], 'queue', undefined, handle.requestId)
+      const create = (): TranscriptEcho => {
+        const handle = session.beginSubmission({ text: '', mode: 'queue', attachments: [] })
+        return {
+          update(text: string): void { session.updateSubmissionText(handle.requestId, text) },
+          async commit(text: string): Promise<void> {
+            session.updateSubmissionText(handle.requestId, text)
+            const result = await session.prompt([{ type: 'text', text }], 'queue', undefined, handle.requestId)
+            if (!result.ok) {
+              handle.abandon()
+              const msg = typeof result.error === 'string' ? result.error : result.error?.message ?? 'voice echo commit failed'
+              throw new Error(msg)
+            }
+          },
+          abandon(): void { handle.abandon() },
+        }
+      }
+      return captions === undefined ? create() : createPipelineTranscriptEcho(
+        listener => captions.subscribe(listener), () => captions.showInputEcho(deps.getConfig().voiceUi === 'call-panel'), create,
+        async text => {
+          const result = await session.prompt([{ type: 'text', text }], 'queue')
           if (!result.ok) {
-            handle.abandon()
-            const msg = typeof result.error === 'string' ? result.error : result.error?.message ?? 'voice echo commit failed'
+            const msg = typeof result.error === 'string' ? result.error : result.error?.message ?? 'voice prompt failed'
             throw new Error(msg)
           }
-        },
-        abandon(): void { handle.abandon() },
-      }
+        })
     },
 
     async prompt(sessionId: string, text: string, mode: 'queue' | 'steer'): Promise<void> {
@@ -678,6 +705,7 @@ export function buildDshTransport(
     /** Cut the in-flight TTS playback (barge-in), stopping the read loop. */
     async stopTts(): Promise<void> {
       ttsCut = true
+      activeSpeechRun++
       playback.stop()
     },
 
@@ -784,7 +812,8 @@ export function attachVoiceLoop(
   store: VoiceRuntimeStore,
   opts: VoiceLoopOptions = {},
 ): VoiceController {
-  const { host, unlock, closeAudio, probe, probeConversational, listConversationalModels } = buildDshTransport(ctx, deps)
+  const captions = createPipelineCaptionCoordinator(store)
+  const { host, unlock, closeAudio, probe, probeConversational, listConversationalModels } = buildDshTransport(ctx, deps, captions)
   const loop = buildVoiceLoop(
     host,
     store,
@@ -803,6 +832,13 @@ export function attachVoiceLoop(
     },
     opts,
   )
+  if (host.ttsStream !== undefined) {
+    host.ttsStream = reconnectBeforePipelineSpeech(
+      () => store.getSnapshot().phase,
+      sessionId => loop.start(sessionId),
+      host.ttsStream,
+    )
+  }
   const mic = createMicCapture(pcm16 => loop.feed(pcm16))
   let captureGeneration = 0
   let releasingAudio: Promise<void> | undefined

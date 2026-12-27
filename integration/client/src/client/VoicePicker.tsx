@@ -1,5 +1,6 @@
 /** Shared voice discovery dialog with provider-specific isolated previews. */
 import { useEffect, useId, useRef, useState } from 'react'
+import { IconRefreshOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 /** Voice indicators the compact carousel shows at once. */
 const DOT_WINDOW = 9
 const AVATAR_CLASSES = ['avatar0', 'avatar1', 'avatar2', 'avatar3', 'avatar4', 'avatar5'] as const
@@ -138,7 +139,12 @@ export function VoicePicker({ selection, selectedVoice, favorites, onFavorites, 
     onKeyDown={(event) => { if (event.key === 'Escape') event.stopPropagation() }}
     onCancel={(event) => { event.preventDefault(); event.stopPropagation(); onClose() }}>
     <header className={css.header}>
-      <div><h2 id={titleId}>{browsing ? `${t('picker.title')} · ${provider} · ${mode.toUpperCase()}` : t('picker.quick')}</h2>
+      <div><div className={css.titleRow}>
+          <h2 id={titleId}>{browsing ? `${t('picker.title')} · ${provider} · ${mode.toUpperCase()}` : t('picker.quick')}</h2>
+          {browsing && <button type="button" className={css.refreshIconButton} aria-label={t('picker.refresh')}
+            title={t('picker.refresh')} disabled={loadState === 'loading'}
+            onClick={() => setRefresh(value => value + 1)}><IconRefreshOutlineRegular size={16} /></button>}
+        </div>
         {browsing && <p>{t(selection.provider === 'kokoro' ? 'local.hint' : 'picker.hint')}</p>}</div>
       <button type="button" onClick={onClose} aria-label={t('picker.close')}>×</button>
     </header>
@@ -174,7 +180,6 @@ export function VoicePicker({ selection, selectedVoice, favorites, onFavorites, 
           {provider !== 'gemini' && regions.length > 0 && <select aria-label={t('picker.regions')} value={region} onChange={event => setRegion(event.target.value)}>
             <option value="">{t('picker.regions')}</option>{regions.map(value => <option key={value}>{value}</option>)}
           </select>}
-          <button type="button" disabled={loadState === 'loading'} onClick={() => setRefresh(value => value + 1)}>{t('picker.refresh')}</button>
         </div>
         {loadState !== 'ready' && <div role="status">{t(loadState === 'loading' ? 'picker.loading' : 'picker.unavailable')}</div>}
         {sampleError && <p role="alert">{t('picker.previewFailed')}</p>}

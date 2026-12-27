@@ -7,7 +7,7 @@ import { resolveStsSettings } from './sts-settings.ts'
 export function missingVoiceCredentials(config: VoiceConfig): readonly VoiceCredentialSlot[] {
   if (config.voiceMode === 'sts') {
     if (resolveStsSettings(config).credential !== '') return []
-    return [config.stsProvider === 'xai' ? 'xai-sts' : config.stsProvider === 'gemini' ? 'gemini-sts' : 'openai-sts']
+    return [config.stsProvider === 'xai' ? 'xai-sts' : config.stsProvider === 'gemini' || config.stsProvider === 'gemini-live-duplex' ? 'gemini-sts' : 'openai-sts']
   }
   const missing = new Set<VoiceCredentialSlot>()
   const addEngine = (engine: string): void => {

@@ -116,7 +116,7 @@ export class StsRecording {
     signal.throwIfAborted()
     const audio = this.audio
     if (audio === undefined) {
-      if (direction === 'connection' && typeof event.type === 'string' && (event.type.startsWith('coding-task.') || event.type === 'session.context-restored' || event.type === 'session.finalized' || event.type === 'input.withheld')) {
+      if (direction === 'connection' && typeof event.type === 'string' && (event.type.startsWith('coding-task.') || event.type === 'session.context-restored' || event.type === 'session.finalized' || event.type === 'session.host-stop' || event.type === 'input.withheld')) {
         await this.persist(() => { appendVoiceEvent(this.session, 'voice/sts/event', { conversationId: this.conversationId, direction, event }) })
         signal.throwIfAborted()
       }
