@@ -35,6 +35,25 @@ test('Duplex tool calls have a response identity for the host task handler', () 
   ] } }])
 })
 
+test('Duplex tool call completes preceding speech so coding results can follow playback', () => {
+  const events = new GeminiDuplexEvents()
+  assert.deepEqual(events.accept({ type: 'response.created', response: { id: 'audio-1' } }), [
+    { type: 'response.created', response: { id: 'duplex-response:1' } },
+  ])
+  assert.deepEqual(events.accept({ type: 'response.done', response: { status: 'completed', output: [
+    { type: 'function_call', call_id: 'call-1', name: 'dispatch_coding_task', arguments: '{}' },
+  ] } }), [
+    { type: 'response.done', response: { id: 'duplex-response:1', status: 'completed', output: [] } },
+    { type: 'response.done', response: { id: 'duplex-call:call-1', status: 'completed', output: [
+      { type: 'function_call', call_id: 'call-1', name: 'dispatch_coding_task', arguments: '{}' },
+    ] } },
+  ])
+  assert.deepEqual(events.accept({ type: 'voice.duplex-idle' }), [])
+  assert.deepEqual(events.accept({ type: 'response.created', response: { id: 'audio-2' } }), [
+    { type: 'response.created', response: { id: 'duplex-response:2' } },
+  ])
+})
+
 test('overlapping user transcription does not cut an already playing Duplex reply', () => {
   const events = new GeminiDuplexEvents()
   events.accept({ type: 'response.created', response: { id: 'audio-1' } })

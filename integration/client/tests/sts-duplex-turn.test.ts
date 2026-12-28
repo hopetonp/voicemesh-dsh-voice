@@ -115,7 +115,8 @@ function voiceFixture(): VoiceRuntimeStore {
   }
 }
 
-for (const splitAudio of [false, true]) test(`Duplex ${splitAudio ? 'split' : 'single'} reply follows audible playback and enters history at idle`, async () => {
+for (const [splitAudio, toolCall] of [[false, false], [true, false], [false, true]] as const) test(
+  `Duplex ${toolCall ? 'tool call' : splitAudio ? 'split' : 'single'} reply follows audible playback and enters history at idle`, async () => {
   const originals = {
     AudioContext: globalThis.AudioContext,
     AudioWorkletNode: globalThis.AudioWorkletNode,
@@ -216,7 +217,9 @@ for (const splitAudio of [false, true]) test(`Duplex ${splitAudio ? 'split' : 's
       assert.equal(voice.getSnapshot().phase, 'listening')
     }
     raw({ event_type: 'output.transcript.stop', transcript_id: 'reply-1' })
-    raw({ event_type: 'interaction.status_update', status: 'idle' })
+    if (toolCall) raw({ event_type: 'function_call', call_id: 'call-1', name: 'dispatch_coding_task',
+      arguments: { instruction: 'Check package.json' } })
+    else raw({ event_type: 'interaction.status_update', status: 'idle' })
     output.currentTime = 4
     nextAnimation()
     assert.equal(delivered.filter(event => event.type === 'response.created').length, 1)
@@ -226,7 +229,15 @@ for (const splitAudio of [false, true]) test(`Duplex ${splitAudio ? 'split' : 's
     assert.equal(showVoiceTranscriptInHistory({ phase: 'final', conversationId: 'duplex-call-2', streamId: 'duplex-response:1' }, voice.getSnapshot(), true), true)
     assert.ok(socket.sent.some(event => event.type === 'voice.playback-caption' && event.final === true
       && event.interrupted === false))
+    assert.ok(socket.sent.some(event => event.type === 'voice.playback-idle' && event.responseId === 'duplex-response:1'))
     assert.equal(socket.sent.some(event => event.type === 'voice.playback-caption' && event.interrupted === true), false)
+    if (toolCall) {
+      raw({ event_type: 'output.transcript.start', transcript_id: 'input-2', source: 'user' })
+      raw({ event_type: 'output.transcript.delta', transcript_id: 'input-2', text: 'Any result?', transcription_type: 'final' })
+      assert.equal(currentCallCaption(voice.getSnapshot())?.speaker, 'user')
+      assert.equal(showVoiceTranscriptInHistory({ phase: 'final', conversationId: 'duplex-call-2',
+        streamId: 'duplex-response:1' }, voice.getSnapshot(), true), true)
+    }
 
     raw({ event_type: 'output.audio.append', stream_id: 'audio-3', data: Buffer.alloc(48_000).toString('base64') })
     output.currentTime = 4.5

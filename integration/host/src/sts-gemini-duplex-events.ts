@@ -74,9 +74,15 @@ export class GeminiDuplexEvents {
       if (typeof response !== 'object' || response === null || !('output' in response) || !Array.isArray(response.output)) return [event]
       const call = response.output.find(item => typeof item === 'object' && item !== null && 'type' in item && item.type === 'function_call')
       const callId = typeof call === 'object' && call !== null && 'call_id' in call && typeof call.call_id === 'string' ? call.call_id : undefined
-      // A single Duplex turn may contain several audio streams, each with a
-      // Composer response.done. Only interaction idle ends the spoken turn.
-      return callId === undefined ? [] : [{ ...event, response: { ...response, id: `duplex-call:${callId}` } }]
+      // A single spoken turn may span several audio streams. A function call
+      // also ends that turn so the browser can report playback completion.
+      if (callId === undefined) return []
+      const spoken = this.audioId
+      this.audioId = undefined
+      return [
+        ...(spoken === undefined ? [] : [{ type: 'response.done', response: { id: spoken, status: 'completed', output: [] } }]),
+        { ...event, response: { ...response, id: `duplex-call:${callId}` } },
+      ]
     }
     return [event]
   }
