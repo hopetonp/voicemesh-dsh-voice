@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.1.0-beta.24
+
+- Keep Gemini Live Duplex's spoken caption and Speaking status aligned with audible playback, including silent output.
+- Include the corrected npm, GitHub, and agent installation instructions.
+
 ## 0.1.0-beta.23
 
 - Correct the npm, GitHub, and agent install instructions to point to the current beta.

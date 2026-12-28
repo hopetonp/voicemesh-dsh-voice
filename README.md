@@ -16,14 +16,14 @@ Open the VoiceMesh card to install the current beta.
 
 ### In the app (Web or Desktop)
 
-Open **Plugins → Add plugin** in DeepSeek Harness, enter `@voicemesh/dsh-voice@0.1.0-beta.23`, and install it. Restart DeepSeek Harness, then enable **Voice Conversation by Hopeton** in **Plugins** and open its settings editor. Registry installs show newer versions under **Versions**; select **Show prereleases** for beta updates.
+Open **Plugins → Add plugin** in DeepSeek Harness, enter `@voicemesh/dsh-voice@0.1.0-beta.24`, and install it. Restart DeepSeek Harness, then enable **Voice Conversation by Hopeton** in **Plugins** and open its settings editor. Registry installs show newer versions under **Versions**; select **Show prereleases** for beta updates.
 
 ### Optional terminal setup for Web
 
 If you manage the Web profile from a terminal, install the same package with:
 
 ```sh
-dsh plugin --profile web add @voicemesh/dsh-voice@0.1.0-beta.23
+dsh plugin --profile web add @voicemesh/dsh-voice@0.1.0-beta.24
 ```
 
 Restart the Web profile after installing or updating the plugin.
@@ -34,10 +34,10 @@ In DeepSeek Harness, open **Plugins → Add plugin** and paste either the reposi
 
 ```text
 https://github.com/hopetonp/voicemesh-dsh-voice
-https://github.com/hopetonp/voicemesh-dsh-voice/releases/download/v0.1.0-beta.23/voicemesh-dsh-voice-0.1.0-beta.23.tgz
+https://github.com/hopetonp/voicemesh-dsh-voice/releases/download/v0.1.0-beta.24/voicemesh-dsh-voice-0.1.0-beta.24.tgz
 ```
 
-The GitHub and npm installation commands above target beta.23.
+The GitHub and npm installation commands above target beta.24.
 
 Install it, restart Harness, then enable **Voice Conversation by Hopeton** in **Plugins**.
 
