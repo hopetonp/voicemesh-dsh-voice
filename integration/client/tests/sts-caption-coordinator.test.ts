@@ -53,6 +53,7 @@ test('xAI and Gemini user speech replaces the previous assistant and stays in th
   f.voice.setPhase('listening')
   f.captions.observe({ type: 'voice.playback-caption', responseId: 'answer-1', final: true, interrupted: false })
   assert.equal(showVoiceTranscriptInHistory({ phase: 'final', streamId: 'answer-1' }, f.state, true), true)
+  assert.equal(currentCallCaption(f.state), null)
   f.captions.dispose()
 })
 
@@ -140,6 +141,23 @@ test('a short reply completed before the UI frame does not reappear after playba
   assert.equal(currentCallCaption(f.state), null)
   assert.equal(showVoiceTranscriptInHistory({ phase: 'final', streamId: 'answer-1' }, f.state, true), true)
   assert.equal(showVoiceTranscriptInHistory({ phase: 'final', streamId: 'user-1' }, f.state, true), true)
+  f.captions.dispose()
+})
+
+test('a new response retires the previous panel caption before its late playback final', () => {
+  const f = fixture(true)
+  f.captions.observe({ type: 'response.created', response: { id: 'answer-1' } })
+  f.captions.observe({ type: 'response.output_audio.delta', response_id: 'answer-1' })
+  f.voice.setLastReply('First answer')
+  assert.equal(currentCallCaption(f.state)?.text, 'First answer')
+  f.captions.observe({ type: 'response.created', response: { id: 'answer-2' } })
+  assert.equal(currentCallCaption(f.state), null)
+  assert.equal(showVoiceTranscriptInHistory({ phase: 'final', streamId: 'answer-1' }, f.state, true), true)
+  f.captions.observe({ type: 'voice.playback-caption', responseId: 'answer-1', final: true, interrupted: true })
+  assert.equal(currentCallCaption(f.state), null)
+  f.captions.observe({ type: 'response.output_audio.delta', response_id: 'answer-2' })
+  f.voice.setLastReply('Second answer')
+  assert.equal(currentCallCaption(f.state)?.text, 'Second answer')
   f.captions.dispose()
 })
 

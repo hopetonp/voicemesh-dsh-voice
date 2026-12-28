@@ -34,6 +34,7 @@ import { hasVoiceSubagents, StsTasks, stsTaskTools } from './sts-tasks.ts'
 import { realtimeIdentity } from './voice-identity.ts'
 import { GeminiDuplexEvents, duplexStatusEvents, routeDuplexEvent } from './sts-gemini-duplex-events.ts'
 import { duplexTaskSpeech, duplexReadBackSpeech, duplexSpeechEvents, synthesizeDuplexSpeech } from './sts-gemini-duplex-speech.ts'
+import { advanceStsCaption, reviseStsCaption, type StsCaptionProgress } from './sts-caption-progress.ts'
 
 const startSchema = z.strictObject({
   offer: z.string().min(1).optional(),
@@ -214,7 +215,7 @@ export function mountStsLive(ctx: Context, config: StsLiveConfig): void {
     let assistantTranscript = ''
     let assistantStreamId = ''
     let assistantInterrupted = false
-    const captions = new Map<string, { transcript: string; started: boolean; final: boolean; length: number; interrupted: boolean }>()
+    const captions = new Map<string, StsCaptionProgress & { started: boolean; interrupted: boolean }>()
     const limitCaptions = (): void => {
       while (Buffer.byteLength(JSON.stringify([...captions])) > config.maxQueuedBytes) {
         const oldest = [...captions.keys()].find(id => id !== assistantStreamId)
@@ -335,14 +336,12 @@ export function mountStsLive(ctx: Context, config: StsLiveConfig): void {
           }
           const caption = captions.get(report.responseId)
           if (caption === undefined || caption.final) return
-          if (report.length > caption.transcript.length || report.length < caption.length) {
+          const text = advanceStsCaption(caption, report.length, report.final)
+          if (text === undefined) {
             captionFailure = { reportLength: report.length, transcriptLength: caption.transcript.length,
               previousLength: caption.length, interrupted: caption.interrupted, final: report.final }
             throw new Error('Invalid STS caption prefix')
           }
-          caption.length = report.length
-          caption.final = report.final
-          const text = caption.transcript.slice(0, caption.length)
           history.text(report.responseId, 'assistant', text)
           if (transcriptHistory) await recorder?.recordTranscript('assistant', text, lifetime.signal, report.responseId,
             report.final ? 'final' : caption.started ? 'update' : 'start', report.interrupted)
@@ -694,7 +693,7 @@ export function mountStsLive(ctx: Context, config: StsLiveConfig): void {
             const id = typeof event.response_id === 'string' ? event.response_id : assistantStreamId
             const caption = captions.get(id)
             if (caption !== undefined && !caption.interrupted) {
-              caption.transcript = event.transcript
+              reviseStsCaption(caption, event.transcript)
               limitCaptions()
               if (id === assistantStreamId) assistantTranscript = caption.transcript
             }
