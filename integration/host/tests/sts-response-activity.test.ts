@@ -33,3 +33,32 @@ test('other realtime providers still await the response to their automatic tool 
   activity.finish()
   assert.equal(activity.active, false)
 })
+
+test('late Duplex user transcript does not reopen a completed provider response', () => {
+  const adapter = new GeminiDuplexEvents()
+  const activity = new StsResponseActivity()
+  activity.begin()
+  const call = adapter.accept({ type: 'response.done', response: { status: 'completed', output: [
+    { type: 'function_call', call_id: 'call-2', name: 'dispatch_coding_task', arguments: '{"instruction":"Check package.json"}' },
+  ] } })
+  assert.equal(call.length, 1)
+  activity.finish()
+  assert.equal(activity.automaticResultSent(true), true)
+  const lateTranscript = adapter.accept({ type: 'conversation.item.input_audio_transcription.completed', item_id: 'user-1', transcript: 'Check package.json' })
+  assert.equal(lateTranscript[0]?.type, 'input_audio_buffer.speech_stopped')
+  assert.equal(activity.speechStopped(true), true)
+  assert.equal(activity.active, false)
+})
+
+test('other realtime providers keep awaiting a response after user speech stops', () => {
+  const activity = new StsResponseActivity()
+  assert.equal(activity.speechStopped(false), false)
+  assert.equal(activity.active, true)
+})
+
+test('late Duplex transcript does not interrupt provider speech already in progress', () => {
+  const activity = new StsResponseActivity()
+  activity.begin()
+  assert.equal(activity.speechStopped(true), true)
+  assert.equal(activity.active, true)
+})

@@ -648,7 +648,10 @@ export function mountStsLive(ctx: Context, config: StsLiveConfig): void {
             userSpeaking = true
             userUtterance += 1
           }
-          if (event.type === 'input_audio_buffer.speech_stopped') { userSpeaking = false; responseActivity.begin() }
+          if (event.type === 'input_audio_buffer.speech_stopped') {
+            userSpeaking = false
+            if (responseActivity.speechStopped(duplex)) announce()
+          }
           if (event.type === 'response.created') {
             recorder?.beginAssistantResponse()
             responseActivity.begin()

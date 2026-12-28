@@ -232,6 +232,25 @@ for (const [splitAudio, toolCall] of [[false, false], [true, false], [false, tru
     assert.ok(socket.sent.some(event => event.type === 'voice.playback-idle' && event.responseId === 'duplex-response:1'))
     assert.equal(socket.sent.some(event => event.type === 'voice.playback-caption' && event.interrupted === true), false)
     if (toolCall) {
+      const resultId = 'duplex-speech:task-1'
+      socket.emit({ type: 'response.created', response: { id: resultId } })
+      socket.emit({ type: 'response.output_audio_transcript.delta', response_id: resultId, delta: 'The file exists.' })
+      socket.emit({ type: 'response.output_audio.delta', response_id: resultId, item_id: resultId,
+        content_index: 0, delta: spokenPcm.toString('base64') })
+      socket.emit({ type: 'response.output_audio_transcript.done', response_id: resultId, transcript: 'The file exists.' })
+      socket.emit({ type: 'response.done', response: { id: resultId, status: 'completed', output: [] } })
+      output.currentTime = 4.4
+      nextAnimation()
+      assert.equal(currentCallCaption(voice.getSnapshot())?.speaker, 'assistant')
+      assert.equal(showVoiceTranscriptInHistory({ phase: 'final', conversationId: 'duplex-call-2',
+        streamId: resultId }, voice.getSnapshot(), true), false)
+      output.currentTime = 5.2
+      nextAnimation()
+      assert.ok(socket.sent.some(event => event.type === 'voice.playback-idle' && event.responseId === resultId))
+      assert.equal(currentCallCaption(voice.getSnapshot()), null)
+      assert.equal(showVoiceTranscriptInHistory({ phase: 'final', conversationId: 'duplex-call-2',
+        streamId: resultId }, voice.getSnapshot(), true), true)
+
       raw({ event_type: 'output.transcript.start', transcript_id: 'input-2', source: 'user' })
       raw({ event_type: 'output.transcript.delta', transcript_id: 'input-2', text: 'Any result?', transcription_type: 'final' })
       assert.equal(currentCallCaption(voice.getSnapshot())?.speaker, 'user')
@@ -240,7 +259,7 @@ for (const [splitAudio, toolCall] of [[false, false], [true, false], [false, tru
     }
 
     raw({ event_type: 'output.audio.append', stream_id: 'audio-3', data: Buffer.alloc(48_000).toString('base64') })
-    output.currentTime = 4.5
+    output.currentTime = toolCall ? 5.5 : 4.5
     nextAnimation()
     assert.equal(voice.getSnapshot().phase, 'listening')
     raw({ event_type: 'output.audio.stop' })

@@ -17,4 +17,11 @@ export class StsResponseActivity {
     this.begin()
     return false
   }
+
+  /** Duplex transcript completion does not start a new provider response. */
+  speechStopped(duplex: boolean): boolean {
+    if (duplex) return true
+    this.begin()
+    return false
+  }
 }
