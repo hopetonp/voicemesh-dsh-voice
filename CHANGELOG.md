@@ -2,8 +2,19 @@
 
 ## Unreleased
 
+## 0.1.0-beta.24
+
+- Keep Gemini Live Duplex's spoken caption and Speaking status aligned with audible playback, including silent output.
+- Include the corrected npm, GitHub, and agent installation instructions.
+
+## 0.1.0-beta.23
+
+- Correct the npm, GitHub, and agent install instructions to point to the current beta.
+
+## 0.1.0-beta.22
+
+- Add local wake detection and reject silent or tool-call drafts before spoken final answers.
 - Add optional CUDA acceleration for local Parakeet recognition, Kokoro synthesis, and wake detection on Windows. When the CUDA runtime is not installed, these continue to use the CPU. CUDA is expected to work but has not been tested.
-- Prepare the public Harness integration repository and bundled-Composer distribution workflow.
 
 ## 0.1.0-beta.19
 

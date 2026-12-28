@@ -26,6 +26,20 @@ test('Duplex speech keeps its transcript on the active audio response and releas
   ])
 })
 
+test('Duplex corrects provisional words without appending the old transcript twice', () => {
+  const events = new GeminiDuplexEvents()
+  events.accept({ type: 'response.created', response: { id: 'audio-1' } })
+  assert.deepEqual(events.accept({ type: 'response.output_audio_transcript.delta', response_id: 'text-1', transcript: 'Good morning' }), [
+    { type: 'response.output_audio_transcript.delta', response_id: 'duplex-response:1', delta: 'Good morning' },
+  ])
+  assert.deepEqual(events.accept({ type: 'response.output_audio_transcript.delta', response_id: 'text-1', transcript: 'Good evening' }), [
+    { type: 'response.output_audio_transcript.done', response_id: 'duplex-response:1', transcript: 'Good evening' },
+  ])
+  assert.deepEqual(events.accept({ type: 'response.output_audio_transcript.delta', response_id: 'text-1', transcript: 'Good evening, everyone' }), [
+    { type: 'response.output_audio_transcript.delta', response_id: 'duplex-response:1', delta: ', everyone' },
+  ])
+})
+
 test('Duplex tool calls have a response identity for the host task handler', () => {
   const events = new GeminiDuplexEvents()
   assert.deepEqual(events.accept({ type: 'response.done', response: { status: 'completed', output: [
