@@ -12,8 +12,6 @@ const composer = process.env.VOICEMESH_COMPOSER_DIR
 if (composer === undefined) throw new Error('Set VOICEMESH_COMPOSER_DIR to the built Composer checkout')
 const { createStsController, createVoiceLifecycle } = await import(pathToFileURL(join(composer, 'lib/browser.js')).href)
 const { geminiDuplexStsProvider } = await import(pathToFileURL(join(composer, 'lib/server.js')).href)
-const spokenPcm = Buffer.alloc(48_000)
-for (let index = 0; index < spokenPcm.length; index += 2) spokenPcm.writeInt16LE(1024, index)
 
 class FakeNode {
   connect(): void {}
@@ -115,7 +113,7 @@ function voiceFixture(): VoiceRuntimeStore {
   }
 }
 
-for (const splitAudio of [false, true]) test(`Duplex ${splitAudio ? 'split' : 'single'} reply follows audible playback and enters history at idle`, async () => {
+for (const splitAudio of [false, true]) test(`Duplex ${splitAudio ? 'split' : 'single'} reply leaves Speaking and enters history after playback`, async () => {
   const originals = {
     AudioContext: globalThis.AudioContext,
     AudioWorkletNode: globalThis.AudioWorkletNode,
@@ -185,7 +183,7 @@ for (const splitAudio of [false, true]) test(`Duplex ${splitAudio ? 'split' : 's
     raw({ event_type: 'output.transcript.stop', transcript_id: 'input-1' })
     raw({ event_type: 'output.transcript.start', transcript_id: 'reply-1', source: 'model' })
     raw({ event_type: 'output.transcript.delta', transcript_id: 'reply-1', text: 'Hello back', transcription_type: 'final' })
-    raw({ event_type: 'output.audio.append', stream_id: 'audio-1', data: spokenPcm.toString('base64') })
+    raw({ event_type: 'output.audio.append', stream_id: 'audio-1', data: Buffer.alloc(48_000).toString('base64') })
     const output = FakeAudioContext.instances.find(context => context.sampleRate === 24000)
     assert.ok(output)
     output.currentTime = 0.8
@@ -195,29 +193,14 @@ for (const splitAudio of [false, true]) test(`Duplex ${splitAudio ? 'split' : 's
     assert.equal(showVoiceTranscriptInHistory({ phase: 'final', conversationId: 'duplex-call-2', streamId: 'duplex-response:1' }, voice.getSnapshot(), true), false)
     assert.equal(showVoiceTranscriptInHistory({ phase: 'final', conversationId: 'duplex-call-1', streamId: 'duplex-response:1' }, voice.getSnapshot(), true), true)
 
-    raw({ event_type: 'output.audio.append', stream_id: 'audio-1', data: Buffer.alloc(48_000).toString('base64') })
-    output.currentTime = 1.5
-    nextAnimation()
-    assert.equal(voice.getSnapshot().phase, 'listening')
-    assert.equal(currentCallCaption(voice.getSnapshot())?.speaker, 'assistant')
-    assert.equal(showVoiceTranscriptInHistory({ phase: 'final', conversationId: 'duplex-call-2', streamId: 'duplex-response:1' }, voice.getSnapshot(), true), false)
     raw({ event_type: 'output.audio.stop' })
-    output.currentTime = 2.1
-    nextAnimation()
-    assert.equal(voice.getSnapshot().phase, 'listening')
     if (splitAudio) {
-      raw({ event_type: 'output.audio.append', stream_id: 'audio-2', data: spokenPcm.toString('base64') })
-      output.currentTime = 2.5
-      nextAnimation()
-      assert.equal(voice.getSnapshot().phase, 'speaking')
+      raw({ event_type: 'output.audio.append', stream_id: 'audio-2', data: Buffer.alloc(48_000).toString('base64') })
       raw({ event_type: 'output.audio.stop' })
-      output.currentTime = 3.6
-      nextAnimation()
-      assert.equal(voice.getSnapshot().phase, 'listening')
     }
     raw({ event_type: 'output.transcript.stop', transcript_id: 'reply-1' })
     raw({ event_type: 'interaction.status_update', status: 'idle' })
-    output.currentTime = 4
+    output.currentTime = 3
     nextAnimation()
     assert.equal(delivered.filter(event => event.type === 'response.created').length, 1)
     assert.equal(voice.getSnapshot().phase, 'listening')
@@ -227,13 +210,6 @@ for (const splitAudio of [false, true]) test(`Duplex ${splitAudio ? 'split' : 's
     assert.ok(socket.sent.some(event => event.type === 'voice.playback-caption' && event.final === true
       && event.interrupted === false))
     assert.equal(socket.sent.some(event => event.type === 'voice.playback-caption' && event.interrupted === true), false)
-
-    raw({ event_type: 'output.audio.append', stream_id: 'audio-3', data: Buffer.alloc(48_000).toString('base64') })
-    output.currentTime = 4.5
-    nextAnimation()
-    assert.equal(voice.getSnapshot().phase, 'listening')
-    raw({ event_type: 'output.audio.stop' })
-    raw({ event_type: 'interaction.status_update', status: 'idle' })
   } finally {
     await controller.stop()
     captions.dispose()

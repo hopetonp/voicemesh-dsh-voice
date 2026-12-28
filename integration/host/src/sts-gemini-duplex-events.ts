@@ -51,15 +51,10 @@ export class GeminiDuplexEvents {
       && typeof event.transcript === 'string') {
       const previous = this.transcriptText.get(event.response_id) ?? ''
       this.transcriptText.set(event.response_id, event.transcript)
+      const delta = event.transcript.startsWith(previous) ? event.transcript.slice(previous.length) : event.transcript
       const id = this.transcriptAudio.get(event.response_id) ?? this.audioId
       if (id === undefined) { this.pending.set(event.response_id, { text: event.transcript, final: false }); return [] }
       this.transcriptAudio.set(event.response_id, id)
-      // A corrected transcript replaces the browser and host copies; appending it
-      // as a delta would duplicate the old words and overrun playback captions.
-      if (!event.transcript.startsWith(previous)) {
-        return [{ type: 'response.output_audio_transcript.done', response_id: id, transcript: event.transcript }]
-      }
-      const delta = event.transcript.slice(previous.length)
       return delta ? [{ type: event.type, response_id: id, delta }] : []
     }
     if (event.type === 'response.output_audio_transcript.done' && typeof event.response_id === 'string'
