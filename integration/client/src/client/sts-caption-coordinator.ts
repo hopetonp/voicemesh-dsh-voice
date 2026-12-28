@@ -91,6 +91,9 @@ export function createStsCaptionCoordinator(voice: VoiceRuntimeStore, overlappin
       return
     }
     if (event.type === 'response.created') {
+      // Composer cuts the previous playback when it handles this event. The
+      // coordinator sees the event first, so retire the prior panel caption now.
+      if (assistantId !== undefined) voice.finalizeCallCaption(captionId(assistantId), 'assistant')
       inputDisplayStreams.clear()
       lastInputTranscript = undefined
       const response = event.response
