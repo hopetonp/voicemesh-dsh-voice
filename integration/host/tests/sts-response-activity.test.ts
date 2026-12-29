@@ -16,12 +16,18 @@ test('Duplex coding completion can be announced when a function result produces 
   assert.equal(activity.active, false)
 
   // If the provider does speak after receiving the result, its actual output owns the gate.
-  const spoken = adapter.accept({ type: 'response.created', response: { id: 'audio-2' } })
+  const pcm = Buffer.alloc(4_800)
+  for (let offset = 0; offset < pcm.length; offset += 2) pcm.writeInt16LE(1_024, offset)
+  const spoken = adapter.accept({ type: 'response.output_audio.delta', response_id: 'out_0', item_id: 'out_0',
+    content_index: 0, delta: pcm.toString('base64') })
   assert.equal(spoken[0]?.type, 'response.created')
   activity.begin()
   assert.equal(activity.active, true)
-  const idle = adapter.accept({ type: 'voice.duplex-idle' })
-  assert.equal(idle[0]?.type, 'response.done')
+  assert.deepEqual(adapter.accept({ type: 'voice.duplex-idle' }), [])
+  assert.equal(activity.active, true)
+  const quiet = adapter.accept({ type: 'response.output_audio.delta', response_id: 'out_0', item_id: 'out_0',
+    content_index: 0, delta: Buffer.alloc(38_400).toString('base64') })
+  assert.equal(quiet[0]?.type, 'response.done')
   activity.finish()
   assert.equal(activity.active, false)
 })

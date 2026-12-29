@@ -544,6 +544,9 @@ export function VoiceSettings({
         compact={quickPicker} selection={pickerSelection} selectedVoice={picker === 'sts' ? selectedSts.voice
           : ttsVoice}
         favorites={config.voiceFavorites} onFavorites={actions.setVoiceFavorites}
+        quickFavoritesOnly={config.quickVoiceFavoritesOnly} onQuickFavoritesOnly={actions.setQuickVoiceFavoritesOnly}
+        locale={localeSnapshot.active} filterSelections={config.voicePickerFilters}
+        onFilterSelections={actions.setVoicePickerFilters}
         listVoices={listVoices} previewVoice={previewVoice} t={t} onClose={() => setPicker(null)}
         onSelect={value => picker === 'sts' ? selectStsVoice(value) : setTtsVoice(value)} />}
       <h2 className={css.heading}>{t('section.heading')}</h2>

@@ -32,6 +32,9 @@ export function savedVoiceEntry(discovered: VoiceCatalog['voices'], selectedVoic
 }
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { voiceDisplayName } from './voice-catalog.ts'
+import { quickVoiceList } from './quick-voice-list.ts'
+import { normalizeVoicePickerFilters } from './voice-picker-filters.ts'
+import type { VoicePickerFilters } from './voice-picker-filters.ts'
 import type { VoiceCatalog, VoiceCatalogActions, VoiceSelection } from './voice-catalog.ts'
 import css from './VoicePicker.module.css'
 import { VoicePreviewIcon } from './VoicePreviewIcon.tsx'
@@ -44,6 +47,11 @@ export interface VoicePickerProps extends VoiceCatalogActions, PropsLocale<'voic
   readonly selection: VoiceSelection
   readonly selectedVoice: string
   readonly favorites: readonly string[]
+  readonly quickFavoritesOnly: boolean
+  readonly onQuickFavoritesOnly: (enabled: boolean) => void
+  readonly locale: string
+  readonly filterSelections: Readonly<Record<string, VoicePickerFilters>>
+  readonly onFilterSelections: (scope: string, filters: VoicePickerFilters) => void
   readonly onFavorites: (favorites: string[]) => void
   readonly onSelect: (voice: string) => void
   readonly onClose: () => void
@@ -51,7 +59,7 @@ export interface VoicePickerProps extends VoiceCatalogActions, PropsLocale<'voic
 
 /** Render a fresh catalog each time the picker opens. */
 export function VoicePicker({ selection, selectedVoice, favorites, onFavorites, onSelect, onClose,
-  listVoices, previewVoice, compact = false, t }: VoicePickerProps): JSX.Element {
+  quickFavoritesOnly, onQuickFavoritesOnly, locale, filterSelections, onFilterSelections, listVoices, previewVoice, compact = false, t }: VoicePickerProps): JSX.Element {
   const [browsing, setBrowsing] = useState(!compact)
   const [candidate, setCandidate] = useState(selectedVoice)
   const titleId = useId()
@@ -59,19 +67,19 @@ export function VoicePicker({ selection, selectedVoice, favorites, onFavorites, 
   const [catalog, setCatalog] = useState<VoiceCatalog | null>(null)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [refresh, setRefresh] = useState(0)
-  const [family, setFamily] = useState(selection.provider === 'deepgram' ? 'flux' : 'all')
-  const [pack, setPack] = useState<string | null>(null)
   const [search, setSearch] = useState('')
-  const [onlyFavorites, setOnlyFavorites] = useState(false)
-  const [language, setLanguage] = useState('')
-  const [fishLanguage, setFishLanguage] = useState<string | undefined>(selection.language)
-  const [gender, setGender] = useState('')
-  const [region, setRegion] = useState('')
   const [manual, setManual] = useState('')
   const { loading, playing, sampleError, preview, stop } = useVoicePreview(selection, previewVoice)
   const manualSection = useRef<HTMLDetailsElement>(null)
   const { provider, mode, model } = selection
-  const scope = `${provider}:${mode}:`
+  const filterScope = `${provider}:${mode}`
+  const scope = `${filterScope}:`
+  const filters = normalizeVoicePickerFilters(filterSelections[filterScope], provider)
+  const { family, pack, onlyFavorites, language, gender, region } = filters
+  const fishLanguage = filters.fishLanguage ?? selection.language
+  const updateFilters = (patch: Partial<VoicePickerFilters>): void => {
+    onFilterSelections(filterScope, { ...filters, ...patch })
+  }
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
@@ -122,15 +130,16 @@ export function VoicePicker({ selection, selectedVoice, favorites, onFavorites, 
   // A provider may list `marin` for a saved `Marin`, so the saved voice is recognized by case too.
   const sameVoice = (id: string): boolean => id === selectedVoice || (selectedVoice.trim() !== ''
     && id.toLocaleLowerCase() === selectedVoice.trim().toLocaleLowerCase())
-  const candidateIndex = Math.max(0, voices.findIndex(voice => voice.id === candidate
+  const quickVoices = quickVoiceList(voices, favorites, scope, locale, quickFavoritesOnly)
+  const candidateIndex = Math.max(0, quickVoices.findIndex(voice => voice.id === candidate
     || (candidate.trim() !== '' && voice.id.toLocaleLowerCase() === candidate.trim().toLocaleLowerCase())))
-  const current = voices[candidateIndex]
+  const current = quickVoices[candidateIndex]
   // The indicator window holds still while the carousel moves inside it, so the dot a user taps is the
   // dot that lights up; it shifts a whole window at a time when the carousel leaves it.
   const pageStart = Math.max(0, Math.min(Math.floor(candidateIndex / DOT_WINDOW) * DOT_WINDOW,
-    Math.max(0, voices.length - DOT_WINDOW)))
+    Math.max(0, quickVoices.length - DOT_WINDOW)))
   const navigate = (index: number): void => {
-    const next = voices[(index + voices.length) % voices.length]
+    const next = quickVoices[(index + quickVoices.length) % quickVoices.length]
     if (next === undefined) return
     setCandidate(next.id)
     void preview(next.id)
@@ -153,10 +162,10 @@ export function VoicePicker({ selection, selectedVoice, favorites, onFavorites, 
         <input autoFocus aria-label={t('picker.search')} placeholder={t('picker.search')} value={search}
           onChange={event => setSearch(event.target.value)} />
         <div className={css.filters}>
-          <label><input type="checkbox" checked={onlyFavorites} onChange={event => setOnlyFavorites(event.target.checked)} />
+          <label><input type="checkbox" checked={onlyFavorites} onChange={event => updateFilters({ onlyFavorites: event.target.checked })} />
             {t('picker.favorites')}</label>
           {provider === 'deepgram' && <select aria-label={t('picker.family')} value={family} onChange={(event) => {
-            stop(); setFamily(event.target.value); setLanguage(''); setGender(''); setRegion('')
+            stop(); updateFilters({ family: event.target.value as VoicePickerFilters['family'], language: '', gender: '', region: '' })
           }}>
             <option value="flux">{t('picker.flux')}</option>
             <option value="aura2">{t('picker.aura2')}</option>
@@ -164,20 +173,20 @@ export function VoicePicker({ selection, selectedVoice, favorites, onFavorites, 
             <option value="all">{t('picker.allFamilies')}</option>
           </select>}
           {packs.length > 0 && <select aria-label={t('picker.pack')} value={activePack} onChange={(event) => {
-            stop(); setPack(event.target.value); setLanguage(''); setGender(''); setRegion(''); setSearch('')
+            stop(); updateFilters({ pack: event.target.value, language: '', gender: '', region: '' }); setSearch('')
           }}>
             {packs.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>}
           {provider !== 'gemini' && (languages.length > 0 || provider === 'fish') && <select aria-label={t('picker.languages')} value={activeLanguage} onChange={(event) => {
-            if (provider === 'fish') { stop(); setFishLanguage(event.target.value) }
-            else setLanguage(event.target.value)
+            if (provider === 'fish') { stop(); updateFilters({ fishLanguage: event.target.value }) }
+            else updateFilters({ language: event.target.value })
           }}>
             <option value="">{t('picker.languages')}</option>{languages.map(value => <option key={value}>{value}</option>)}
           </select>}
-          {genders.length > 0 && <select aria-label={t('picker.genders')} value={gender} onChange={event => setGender(event.target.value)}>
+          {genders.length > 0 && <select aria-label={t('picker.genders')} value={gender} onChange={event => updateFilters({ gender: event.target.value })}>
             <option value="">{t('picker.genders')}</option>{genders.map(value => <option key={value}>{value}</option>)}
           </select>}
-          {provider !== 'gemini' && regions.length > 0 && <select aria-label={t('picker.regions')} value={region} onChange={event => setRegion(event.target.value)}>
+          {provider !== 'gemini' && regions.length > 0 && <select aria-label={t('picker.regions')} value={region} onChange={event => updateFilters({ region: event.target.value })}>
             <option value="">{t('picker.regions')}</option>{regions.map(value => <option key={value}>{value}</option>)}
           </select>}
         </div>
@@ -225,18 +234,17 @@ export function VoicePicker({ selection, selectedVoice, favorites, onFavorites, 
         <button type="button" className={`${css.voiceOrb}${playing === current?.id ? ` ${css.voiceOrbPlaying}` : ''}`}
           disabled={current === undefined} aria-busy={loading === current?.id}
           aria-label={t(playing === current?.id || loading === current?.id ? 'picker.stop' : 'picker.preview')}
-          onClick={() => { if (current !== undefined) void preview(current.id) }}>
-          <VoicePreviewIcon loading={loading === current?.id} playing={playing === current?.id} /></button>
+          onClick={() => { if (current !== undefined) void preview(current.id) }} />
         <div className={css.voiceSlide}>
-          <button type="button" disabled={voices.length < 2} aria-label={t('picker.previous')}
+          <button type="button" disabled={quickVoices.length < 2} aria-label={t('picker.previous')}
             onClick={() => navigate(candidateIndex - 1)}>‹</button>
           <div aria-live="polite"><h3>{current?.name ?? t(loadState === 'loading' ? 'picker.loading' : 'picker.empty')}</h3>
             {current !== undefined && sameVoice(current.id) && <small className={css.selectedMark}>{t('picker.selected')}</small>}
             <p>{current?.description || current?.id}</p></div>
-          <button type="button" disabled={voices.length < 2} aria-label={t('picker.next')}
+          <button type="button" disabled={quickVoices.length < 2} aria-label={t('picker.next')}
             onClick={() => navigate(candidateIndex + 1)}>›</button>
         </div>
-        <div className={css.dots}>{voices.slice(pageStart, pageStart + DOT_WINDOW).map((voice, offset) =>
+        <div className={css.dots}>{quickVoices.slice(pageStart, pageStart + DOT_WINDOW).map((voice, offset) =>
           <button type="button" key={voice.id} aria-label={`${t('picker.select')} ${voice.name}`}
             aria-pressed={voice.id === current?.id} aria-current={sameVoice(voice.id) ? 'true' : undefined}
             onClick={() => navigate(pageStart + offset)} />)}</div>
@@ -244,6 +252,8 @@ export function VoicePicker({ selection, selectedVoice, favorites, onFavorites, 
         {sampleError && <p role="alert">{t('picker.previewFailed')}</p>}
       </section>
       <footer className={css.quickFooter}>
+        <label className={css.quickFilter}><input type="checkbox" checked={quickFavoritesOnly} onChange={event => { stop(); onQuickFavoritesOnly(event.target.checked) }} />
+          {t('picker.favorites')}</label>
         <button type="button" className={css.browse} onClick={() => { stop(); setBrowsing(true) }}>{t('picker.browse')}</button>
         <button type="button" onClick={onClose}>{t('picker.cancel')}</button>
         <button type="button" className={css.done} disabled={current === undefined}

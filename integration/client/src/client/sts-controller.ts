@@ -5,7 +5,7 @@ import type { ISessions } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { VoiceConfig } from './config.ts'
 import type { VoiceRuntimeStore } from './state.ts'
-import { resolveStsSettings, createStsWebRtcAdapter } from './sts-settings.ts'
+import { resolveStsSettings, resolveStsPlaybackConfig, createStsWebRtcAdapter } from './sts-settings.ts'
 import { createVoiceLifecycle } from './voice-lifecycle.ts'
 import { createStsCaptionCoordinator } from './sts-caption-coordinator.ts'
 export type { StsController } from '@voicemesh/composer/browser'
@@ -34,7 +34,7 @@ export function createStsController(config: () => VoiceConfig, voice: VoiceRunti
   // bound to the session it renders, and voice is mounted for that same session, so a session voice
   // was started for is the linked one. Without a session feed nothing can be said about a binding.
   const selection = (): 'linked' | 'other' | 'none' | 'unknown' => sessions === undefined ? 'unknown' : 'linked'
-  return createController(config, voice, failureText, watchCompletion, transcriptionFailureText ?? baseText, lifecycle, {
+  return createController(() => resolveStsPlaybackConfig(config()), voice, failureText, watchCompletion, transcriptionFailureText ?? baseText, lifecycle, {
     commandFailureText: commandFailureText ?? baseText,
     resolve(settings) {
       const provider = resolveStsSettings(settings)

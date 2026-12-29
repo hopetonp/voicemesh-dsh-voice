@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.1.0-beta.25
+
+- Keep Gemini Live Duplex's coding results and spoken-turn status aligned after tool handoffs.
+- Smooth Gemini Live Duplex playback with a larger audio buffer.
+- Fix Gemini Live voice discovery after its documentation URL and format changed.
+- Add a favorites-only quick voice picker with an app-language fallback; keep detailed picker filters across sessions.
+- Remove the quick picker's orb icon and move its favorites control beside the full voice browser link.
+
 ## 0.1.0-beta.24
 
 - Keep Gemini Live Duplex's spoken caption and Speaking status aligned with audible playback, including silent output.

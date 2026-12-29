@@ -1,3 +1,5 @@
+import { normalizeVoicePickerFilterMap } from './voice-picker-filters.ts'
+import type { VoicePickerFilters } from './voice-picker-filters.ts'
 /**
  * Persisted voice configuration for the DSH surface.
  *
@@ -32,6 +34,10 @@ export const DEFAULT_ENGLISH_WAKE_MODEL = 'sherpa-onnx-kws-zipformer-gigaspeech-
 export interface VoiceConfig {
   /** Provider/mode-scoped favorites selected by the user. */
   voiceFavorites: string[]
+  /** Limit the quick voice carousel to favorites, or the app language when none exist. */
+  quickVoiceFavoritesOnly: boolean
+  /** Detailed picker filters keyed by provider and mode. */
+  voicePickerFilters: Record<string, VoicePickerFilters>
   /** Select the voice pipeline or a native realtime speech provider. */
   voiceMode: 'pipeline' | 'sts'
   /** Selected native speech provider; credentials are retained independently. */
@@ -63,6 +69,8 @@ export interface VoiceConfig {
   /** Maximum seconds awaiting playback. */
   /** PCM scheduling headroom in seconds; WebRTC owns its own buffering. */
   stsSchedulingLeadSeconds: number
+  /** Gemini Duplex PCM scheduling headroom in seconds. */
+  geminiDuplexSchedulingLeadSeconds: number
   /** Opening PCM envelope duration in seconds. */
   stsFadeInSeconds: number
   stsMaxQueuedSeconds: number
@@ -186,6 +194,8 @@ export interface VoiceConfig {
  * constraint requires. */
 export type VoiceConfigActions = {
   setVoiceFavorites(draft: VoiceConfig, favorites: string[]): void
+  setQuickVoiceFavoritesOnly(draft: VoiceConfig, enabled: boolean): void
+  setVoicePickerFilters(draft: VoiceConfig, scope: string, filters: VoicePickerFilters): void
   setOpenaiLiveModel(draft: VoiceConfig, value: string): void
   setOpenaiLiveVoice(draft: VoiceConfig, value: string): void
   setStsProvider(draft: VoiceConfig, provider: VoiceConfig['stsProvider']): void
@@ -279,6 +289,8 @@ export function clearVoiceCredentialStatuses(actions: VoiceCredentialStatusActio
 /** Default configuration, mirroring the Flutter defaults. */
 export const DEFAULT_VOICE_CONFIG: VoiceConfig = {
   voiceFavorites: [],
+  quickVoiceFavoritesOnly: false,
+  voicePickerFilters: {},
   stsProvider: 'openai-live',
   geminiStsCredential: '',
   geminiStsModel: 'gemini-3.8-live',
@@ -294,6 +306,7 @@ export const DEFAULT_VOICE_CONFIG: VoiceConfig = {
   stsMaxQueuedBytes: 2097152,
   stsMaxQueuedSeconds: 30,
   stsSchedulingLeadSeconds: 0.04,
+  geminiDuplexSchedulingLeadSeconds: 0.16,
   stsFadeInSeconds: 0.01,
   stsMaxResponseSeconds: 300,
   stsCaptureFrames: 1024,
@@ -440,6 +453,8 @@ export function createVoiceConfigHandle(): VoiceConfigHandle {
       setStsSilenceSec: (d, sec: number) => { d.stsSilenceSec = sec },
       setStsThinking: (d, on: boolean) => { d.stsThinking = on },
       setVoiceFavorites: (d, favorites: string[]) => { d.voiceFavorites = favorites },
+      setQuickVoiceFavoritesOnly: (d, enabled: boolean) => { d.quickVoiceFavoritesOnly = enabled },
+      setVoicePickerFilters: (d, scope, filters) => { d.voicePickerFilters = { ...d.voicePickerFilters, [scope]: filters } },
       setGrokVoice: (d, voice: string) => { d.grokVoice = voice },
       setHandsFree: (d, on: boolean) => { d.handsFree = on },
       setMuted: (d, on: boolean) => { d.muted = on },
@@ -495,6 +510,8 @@ export function normalizeVoiceConfig(partial: Partial<VoiceConfig> = {}): VoiceC
     const v = partial[key]
     if (key in DEFAULT_VOICE_CONFIG && v !== undefined) (out as unknown as Record<string, unknown>)[key] = v
   }
+  out.voicePickerFilters = normalizeVoicePickerFilterMap(partial.voicePickerFilters)
+  out.quickVoiceFavoritesOnly = partial.quickVoiceFavoritesOnly === true
   out.responseDetail = partial.responseDetail === 'detailed' ? 'detailed' : 'concise'
   out.voiceUi = partial.voiceUi === 'current' ? 'current' : 'call-panel'
   // A saved off preference remains off; new profiles and older settings use auto-size.

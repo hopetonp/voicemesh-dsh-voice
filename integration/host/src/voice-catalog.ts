@@ -1,5 +1,6 @@
 /** Live provider voice catalogs; documentation extraction has no bundled fallback list. */
 import { z } from 'zod'
+import { geminiDocumentVoices } from './gemini-voice-document.ts'
 import { discoverVoices as discoverComposerVoices } from '@voicemesh/composer/server'
 
 /** Authenticated voice discovery and preview selection. */
@@ -85,10 +86,7 @@ export function parseDocumentVoices(provider: 'openai' | 'openai-live' | 'gemini
     const pattern = mode === 'tts' && !model.startsWith('tts-1') ? /^- `([a-z][a-z0-9_-]*)`/gm : /`([a-z][a-z0-9_-]*)`/g
     voices = text === undefined ? [] : [...text.matchAll(pattern)].map(match => metadata(match[1] ?? ''))
   } else {
-    const section = /<h2\b[^>]*id="voices"[^>]*>[\s\S]*?<table>([\s\S]*?)<\/table>/.exec(body)?.[1]
-    const cellPattern = /<td>\s*<b>([A-Za-z][A-Za-z0-9_-]*)<\/b>\s*--\s*<em>([^<>]+)<\/em>\s*<\/td>/g
-    const cells = section === undefined ? [] : [...section.matchAll(cellPattern)]
-    voices = cells.map(match => metadata(match[1] ?? '', match[1] ?? '', match[2] ?? ''))
+    voices = geminiDocumentVoices(body).map(voice => metadata(voice.id, voice.id, voice.description))
   }
   if (voices.length === 0 || new Set(voices.map(voice => voice.id)).size !== voices.length) throw new Error('Official voice catalog could not be extracted')
   return voices
@@ -136,7 +134,7 @@ export async function discoverVoices(input: unknown, signal: AbortSignal, maxByt
   if (request.provider === 'deepgram' && request.mode !== 'tts') throw new Error('Unsupported voice mode')
   const documentation = request.provider === 'openai-live' || request.provider === 'openai' || request.provider === 'gemini'
   const sourceUrl = request.provider === 'openai-live' ? 'https://developers.openai.com/api/docs/guides/live-conversations.md' : request.provider === 'openai' ? new URL(request.mode === 'tts' ? 'text-to-speech.md' : 'realtime-conversations.md', 'https://developers.openai.com/api/docs/guides/').href
-    : request.provider === 'gemini' ? 'https://ai.google.dev/gemini-api/docs/speech-generation?hl=en'
+    : request.provider === 'gemini' ? 'https://aistudio.google.com/docs/speech-generation?hl=en'
       : request.provider === 'xai' ? 'https://api.x.ai/v1/tts/voices' : 'https://api.deepgram.com/v1/models'
   if (!documentation && request.key.trim() === '') throw new Error('Voice catalog requires a key')
   const headers = documentation ? {} : { Authorization: `${request.provider === 'deepgram' ? 'Token' : 'Bearer'} ${request.key}` }

@@ -607,7 +607,6 @@ export function mountStsLive(ctx: Context, config: StsLiveConfig): void {
           await recording.record(direction, event, signal)
           if (settings.provider !== 'gemini' && settings.provider !== 'gemini-live-duplex' && direction === 'input') history.input(event)
           if (duplex && direction === 'output' && event.event_type === 'interaction.status_update' && event.status === 'idle') {
-            responseActivity.finish()
             announce()
           }
         },
@@ -626,6 +625,13 @@ export function mountStsLive(ctx: Context, config: StsLiveConfig): void {
             } else if (event.type === 'voice.live-delegation') live.delegate(event)
             else if (event.type === 'voice.provider-error') send(event)
             else if (event.type === 'voice.live-closed') send({ type: 'voice.session-closed', reason: event.reason })
+            continue
+          }
+          if (event.type === 'voice.duplex-suppressed-call') {
+            if (channel === undefined) throw new Error('Duplex channel is unavailable')
+            await channel.send({ type: 'voice.tool-results', items: [{ type: 'function_call_output',
+              call_id: z.string().parse(event.call_id), is_error: true,
+              output: JSON.stringify({ status: 'ignored', message: 'The coding result was delivered by the host.' }) }] })
             continue
           }
           if (settings.provider === 'openai' && event.type === 'input_audio_buffer.speech_started' && typeof event.item_id === 'string') history.reserve(event.item_id, 'user')
@@ -786,16 +792,29 @@ export function mountStsLive(ctx: Context, config: StsLiveConfig): void {
       }, transportLifetime.signal, provider, protocol)
       if (duplex) speakDuplex = async (text, eligible) => {
         if (!eligible() || receiveDuplexEvent === undefined) return false
-        const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(config.connectTimeoutMs)])
-        const { pcm } = await synthesizeDuplexSpeech(text, settings.key, settings.voice, Math.floor(config.maxQueuedBytes / 2), signal)
-        if (!eligible()) return false
-        const id = `duplex-speech:${randomUUID()}`
-        const emit = async (event: StsMessage): Promise<void> => {
-          await recording.record('output', event, lifetime.signal)
-          await receiveDuplexEvent!(event, true)
+        const claim = duplexEvents?.claimHostSpeech()
+        if (claim === undefined) throw new Error('Duplex event adapter is unavailable')
+        let spoken = false
+        let emitting = false
+        try {
+          const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(config.connectTimeoutMs)])
+          const { pcm } = await synthesizeDuplexSpeech(text, settings.key, settings.voice, Math.floor(config.maxQueuedBytes / 2), signal)
+          if (!claim.active() || !eligible() || !claim.begin()) return false
+          emitting = true
+          const id = `duplex-speech:${randomUUID()}`
+          const emit = async (event: StsMessage): Promise<void> => {
+            await recording.record('output', event, lifetime.signal)
+            await receiveDuplexEvent!(event, true)
+          }
+          for (const event of duplexSpeechEvents(id, text, pcm)) await emit(event)
+          spoken = true
+          return true
+        } catch (error) {
+          if (emitting) stop('duplex-speech')
+          throw error
+        } finally {
+          claim.finish(spoken)
         }
-        for (const event of duplexSpeechEvents(id, text, pcm)) await emit(event)
-        return true
       }
       observeStartup('provider-ready')
       if (lifetime.signal.aborted) void channel.finish()

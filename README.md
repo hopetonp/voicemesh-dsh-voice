@@ -16,14 +16,14 @@ Open the VoiceMesh card to install the current beta.
 
 ### In the app (Web or Desktop)
 
-Open **Plugins → Add plugin** in DeepSeek Harness, enter `@voicemesh/dsh-voice@0.1.0-beta.24`, and install it. Restart DeepSeek Harness, then enable **Voice Conversation by Hopeton** in **Plugins** and open its settings editor. Registry installs show newer versions under **Versions**; select **Show prereleases** for beta updates.
+Open **Plugins → Add plugin** in DeepSeek Harness, enter `@voicemesh/dsh-voice@0.1.0-beta.25`, and install it. Restart DeepSeek Harness, then enable **Voice Conversation by Hopeton** in **Plugins** and open its settings editor. Registry installs show newer versions under **Versions**; select **Show prereleases** for beta updates.
 
 ### Optional terminal setup for Web
 
 If you manage the Web profile from a terminal, install the same package with:
 
 ```sh
-dsh plugin --profile web add @voicemesh/dsh-voice@0.1.0-beta.24
+dsh plugin --profile web add @voicemesh/dsh-voice@0.1.0-beta.25
 ```
 
 Restart the Web profile after installing or updating the plugin.
@@ -34,10 +34,10 @@ In DeepSeek Harness, open **Plugins → Add plugin** and paste either the reposi
 
 ```text
 https://github.com/hopetonp/voicemesh-dsh-voice
-https://github.com/hopetonp/voicemesh-dsh-voice/releases/download/v0.1.0-beta.24/voicemesh-dsh-voice-0.1.0-beta.24.tgz
+https://github.com/hopetonp/voicemesh-dsh-voice/releases/download/v0.1.0-beta.25/voicemesh-dsh-voice-0.1.0-beta.25.tgz
 ```
 
-The GitHub and npm installation commands above target beta.24.
+The GitHub and npm installation commands above target beta.25.
 
 Install it, restart Harness, then enable **Voice Conversation by Hopeton** in **Plugins**.
 
@@ -61,13 +61,17 @@ The STS connection test starts and closes a normal voice call for the open chat.
 
 If voice cannot find an audio input, it shows “No microphone found. Connect or enable a microphone, then try again.” Microphone permission, device availability, and unsupported audio formats have separate messages.
 
-Gemini Live Duplex accepts live audio and tool results but not injected text turns. Its connection test is available; the audio-and-tools test is unavailable. Coding task completions and panel read-back are spoken through Gemini synthesis using the selected voice.
+Gemini Live Duplex accepts live audio and tool results but not injected text turns. Its connection test is available; the audio-and-tools test is unavailable. Coding task completions and panel read-back are spoken through Gemini synthesis using the selected voice. Duplex uses a larger audio playback buffer to smooth short delivery gaps.
 
 The live STS, pipeline TTS, and voice preview routes support the owner-authenticated upgrade API in Desktop 0.3.0-rc.1. The pipeline STT routes have not been verified with 0.3.0-rc.1.
 
 In **Conversation**, enable **Plain-language summaries** to have coding results explained in everyday language. The preference applies to pipeline and live voice and is off by default.
 
 With GPT Live, enable **Ask before starting work while agent is busy** to choose whether a coding request waits in the queue or runs in parallel. It is off by default.
+
+The quick voice picker can show favorites only, falling back to voices matching the app language when no favorites are available.
+
+Detailed voice picker filters are saved separately for each provider and mode.
 
 ## Supported provider choices
 

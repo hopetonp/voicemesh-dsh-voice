@@ -116,7 +116,7 @@ function voiceFixture(): VoiceRuntimeStore {
 }
 
 for (const [splitAudio, toolCall] of [[false, false], [true, false], [false, true]] as const) test(
-  `Duplex ${toolCall ? 'tool call' : splitAudio ? 'split' : 'single'} reply follows audible playback and enters history at idle`, async () => {
+  `Duplex ${toolCall ? 'tool call' : splitAudio ? 'split' : 'single'} reply follows audible playback and then enters history`, async () => {
   const originals = {
     AudioContext: globalThis.AudioContext,
     AudioWorkletNode: globalThis.AudioWorkletNode,
@@ -196,13 +196,13 @@ for (const [splitAudio, toolCall] of [[false, false], [true, false], [false, tru
     assert.equal(showVoiceTranscriptInHistory({ phase: 'final', conversationId: 'duplex-call-2', streamId: 'duplex-response:1' }, voice.getSnapshot(), true), false)
     assert.equal(showVoiceTranscriptInHistory({ phase: 'final', conversationId: 'duplex-call-1', streamId: 'duplex-response:1' }, voice.getSnapshot(), true), true)
 
-    raw({ event_type: 'output.audio.append', stream_id: 'audio-1', data: Buffer.alloc(48_000).toString('base64') })
+    raw({ event_type: 'output.audio.append', stream_id: 'audio-1', data: Buffer.alloc(19_200).toString('base64') })
     output.currentTime = 1.5
     nextAnimation()
     assert.equal(voice.getSnapshot().phase, 'listening')
     assert.equal(currentCallCaption(voice.getSnapshot())?.speaker, 'assistant')
     assert.equal(showVoiceTranscriptInHistory({ phase: 'final', conversationId: 'duplex-call-2', streamId: 'duplex-response:1' }, voice.getSnapshot(), true), false)
-    raw({ event_type: 'output.audio.stop' })
+    if (!splitAudio) raw({ event_type: 'output.audio.stop' })
     output.currentTime = 2.1
     nextAnimation()
     assert.equal(voice.getSnapshot().phase, 'listening')
@@ -232,6 +232,13 @@ for (const [splitAudio, toolCall] of [[false, false], [true, false], [false, tru
     assert.ok(socket.sent.some(event => event.type === 'voice.playback-idle' && event.responseId === 'duplex-response:1'))
     assert.equal(socket.sent.some(event => event.type === 'voice.playback-caption' && event.interrupted === true), false)
     if (toolCall) {
+      adapter.claimHostSpeech()
+      const deliveredBeforeFiller = delivered.length
+      raw({ event_type: 'output.transcript.start', transcript_id: 'stale-reply', source: 'model' })
+      raw({ event_type: 'output.transcript.delta', transcript_id: 'stale-reply', text: 'Still looking', transcription_type: 'final' })
+      raw({ event_type: 'output.audio.append', stream_id: 'stale-audio', data: spokenPcm.toString('base64') })
+      raw({ event_type: 'output.transcript.stop', transcript_id: 'stale-reply' })
+      assert.equal(delivered.length, deliveredBeforeFiller)
       const resultId = 'duplex-speech:task-1'
       socket.emit({ type: 'response.created', response: { id: resultId } })
       socket.emit({ type: 'response.output_audio_transcript.delta', response_id: resultId, delta: 'The file exists.' })

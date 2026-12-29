@@ -3,6 +3,16 @@ import type { VoiceConfig } from './config.ts'
 import { createOpenaiWebRtcAdapter } from '@voicemesh/composer/browser'
 import type { StsWebRtcAdapter } from '@voicemesh/composer/browser'
 
+/** Use Duplex's larger jitter buffer only for its continuous PCM stream.
+ * @param config - Current voice settings.
+ * @returns Settings passed to the realtime playback controller.
+ */
+export function resolveStsPlaybackConfig(config: VoiceConfig): VoiceConfig {
+  return config.stsProvider === 'gemini-live-duplex'
+    ? { ...config, stsSchedulingLeadSeconds: config.geminiDuplexSchedulingLeadSeconds }
+    : config
+}
+
 /** Select provider-owned WebRTC event translation. @param provider - configured provider identity. @returns connection-local adapter. */
 export function createStsWebRtcAdapter(provider: VoiceConfig['stsProvider'], config?: VoiceConfig): StsWebRtcAdapter {
   if (provider === 'openai-live') return { channelLabel: 'oai-events', ...(config === undefined ? {} : { activity: { threshold: config.liveAudioThreshold, idleMs: config.liveAudioIdleMs } }), decode: () => [] }
